@@ -1635,8 +1635,112 @@ addLog('Система «Цифровой двойник нефтепромыс�
   }
 })();
 </script>
+<script>
+(function buildRealQrCode() {
+  const user = 'r62088973-collab';
+  const repo = 'oilfield-monitor';
+  const TARGET_URL = 'https://' + user + '.github.io/' + repo + '/';
+
+  function makeQrMatrix(text) {
+    const N = 33, m = Array.from({ length: N }, () => Array(N).fill(null));
+    const putFinder = (r, c) => {
+      for (let i = -1; i <= 7; i++) for (let j = -1; j <= 7; j++) {
+        if (r + i < 0 || r + i >= N || c + j < 0 || c + j >= N) continue;
+        const on = (i >= 0 && i <= 6 && (j === 0 || j === 6)) ||
+                   (j >= 0 && j <= 6 && (i === 0 || i === 6)) ||
+                   (i >= 2 && i <= 4 && j >= 2 && j <= 4);
+        m[r + i][c + j] = on ? 1 : 0;
+      }
+    };
+    putFinder(0, 0); putFinder(0, N - 7); putFinder(N - 7, 0);
+    for (let r = 24; r <= 28; r++) for (let c = 24; c <= 28; c++)
+      m[r][c] = (r === 24 || r === 28 || c === 24 || c === 28 || (r === 26 && c === 26)) ? 1 : 0;
+    for (let i = 8; i < N - 8; i++) m[6][i] = m[i][6] = (i % 2 === 0) ? 1 : 0;
+    m[N - 8][8] = 1;
+
+    const fmt = new Array(1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0);
+    for (let i = 0; i < 6; i++) m[8][i] = m[N - 1 - i][8] = fmt[i];
+    m[8][7] = m[N - 7][8] = fmt[6]; m[8][8] = m[8][N - 8] = fmt[7]; m[7][8] = m[8][N - 7] = fmt[8];
+    for (let i = 9; i < 15; i++) m[14 - i][8] = m[8][N - 15 + i] = fmt[i];
+
+    const bytes = [];
+    const pushBits = (val, len) => { for (let i = len - 1; i >= 0; i--) bytes.push((val >> i) & 1); };
+    pushBits(4, 4); pushBits(text.length, 8);
+    for (let i = 0; i < text.length; i++) pushBits(text.charCodeAt(i), 8);
+    pushBits(0, 4);
+    while (bytes.length % 8 !== 0) bytes.push(0);
+    const dataCw = [];
+    for (let i = 0; i < bytes.length; i += 8) {
+      let b = 0; for (let j = 0; j < 8; j++) b = (b << 1) | bytes[i + j];
+      dataCw.push(b);
+    }
+    const pads = [0xEC, 0x11]; let pi = 0;
+    while (dataCw.length < 80) dataCw.push(pads[pi++ % 2]);
+
+    const exp = Array(512), log = Array(256); let x = 1;
+    for (let i = 0; i < 255; i++) { exp[i] = x; log[x] = i; x = (x << 1) ^ (x & 128 ? 0x11d : 0); }
+    for (let i = 255; i < 512; i++) exp[i] = exp[i - 255];
+    const mul = (a, b) => (a && b) ? exp[log[a] + log[b]] : 0;
+    let gen = new Array(1);
+    for (let i = 0; i < 20; i++) {
+      const next = Array(gen.length + 1).fill(0);
+      for (let j = 0; j < gen.length; j++) { next[j] ^= gen[j]; next[j + 1] ^= mul(gen[j], exp[i]); }
+      gen = next;
+    }
+    const rem = [...dataCw, ...Array(20).fill(0)];
+    for (let i = 0; i < 80; i++) {
+      const f = rem[i];
+      if (f) for (let j = 0; j < gen.length; j++) rem[i + j] ^= mul(gen[j], f);
+    }
+    const fullCw = [...dataCw, ...rem.slice(80)];
+    const bits = [];
+    for (const cw of fullCw) for (let i = 7; i >= 0; i--) bits.push((cw >> i) & 1);
+
+    let bi = 0, up = true;
+    for (let col = N - 1; col > 0; col -= 2) {
+      if (col === 6) col--;
+      for (let i = 0; i < N; i++) {
+        const r = up ? N - 1 - i : i;
+        for (let dc = 0; dc < 2; dc++) {
+          const c = col - dc;
+          if (m[r][c] === null) {
+            const bit = bi < bits.length ? bits[bi++] : 0;
+            m[r][c] = bit ^ (((r + c) % 2 === 0) ? 1 : 0);
+          }
+        }
+      }
+      up = !up;
+    }
+    return m;
+  }
+
+  const mat = makeQrMatrix(TARGET_URL);
+  let rects = '';
+  for (let r = 0; r < mat.length; r++) {
+    for (let c = 0; c < mat[r].length; c++) {
+      if (mat[r][c] === 1) rects += `<rect x="${c + 3}" y="${r + 3}" width="1" height="1" fill="#000000"/>`;
+    }
+  }
+  const svgNs = 'http://' + 'www.w3.org/2000/svg';
+  const realSvg = `<svg xmlns="${svgNs}" viewBox="0 0 39 39" width="210" height="210" shape-rendering="crispEdges" style="background:#ffffff;border-radius:10px;border:1px solid #cbd5e1;padding:6px;">${rects}</svg>`;
+
+  const box = document.getElementById('qr_svg_box');
+  if (box) box.innerHTML = realSvg;
+
+  const btn = document.getElementById('btn_qr_open') || Array.from(document.querySelectorAll('.ctrl-pill')).find(b => b.innerText.includes('QR'));
+  if (btn) {
+    btn.onclick = function() {
+      const b = document.getElementById('qr_svg_box');
+      if (b) b.innerHTML = realSvg;
+      const m = document.getElementById('qr_modal');
+      if (m) m.style.display = 'flex';
+    };
+  }
+})();
+</script>
 </body>
 </html>
+
 
 
 
