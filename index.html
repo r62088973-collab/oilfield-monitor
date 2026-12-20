@@ -1,159 +1,624 @@
- html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Цифровой двойник нефтепромысла</title>
-<style>
-*{box-sizing:border-box}
-body{font-family:system-ui,-apple-system,sans-serif;background:#f0f2f5;margin:0;padding:20px;color:#1f2937}
-.box{width:100%;max-width:1400px;margin:auto;background:#fff;padding:24px 28px;border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.08)}
-h1{margin:0 0 6px;font-size:26px}
-.sub{color:#4b5563;font-size:15px;margin-bottom:18px}
-.tabs{display:flex;flex-wrap:wrap;gap:10px;border-bottom:2px solid #e5e7eb;padding-bottom:12px;margin-bottom:20px}
-.btn{padding:11px 16px;border:none;background:#e5e7eb;border-radius:8px;cursor:pointer;font-weight:600;font-size:14px}
-.btn.active{background:#2563eb;color:#fff}
-.tab{display:none;gap:24px}
-.tab.active{display:grid;grid-template-columns:1fr 1fr}
-@media(max-width:768px){body{padding:12px}.box{padding:16px}.tab.active{grid-template-columns:1fr}}
-.sg{margin-bottom:12px;background:#f9fafb;padding:10px 14px;border-radius:10px;border:1px solid #e5e7eb}
-.sh{display:flex;justify-content:space-between;font-size:14px;font-weight:600;margin-bottom:6px}
-input[type=range]{width:100%;accent-color:#2563eb;cursor:pointer}
-.card{padding:22px;border-radius:12px;border-left:8px solid #2e7d32;background:#f8f9fa;height:fit-content}
-.ct{color:#555;font-size:13px;font-weight:700}
-.cm{font-size:26px;font-weight:700;margin:8px 0}
-.cs{font-size:15px;line-height:1.5}
-.ca{font-size:14px;margin-top:10px;line-height:1.5}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Цифровой двойник нефтепромысла — Random Forest</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f0f2f5;
+      margin: 0;
+      padding: 20px;
+      color: #1f2937;
+    }
+    .container {
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 28px 32px;
+      border-radius: 14px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 28px;
+      color: #111827;
+    }
+    .subtitle {
+      color: #4b5563;
+      font-size: 15px;
+      margin-bottom: 20px;
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      border-bottom: 2px solid #e5e7eb;
+      padding-bottom: 14px;
+      margin-bottom: 22px;
+    }
+    .tab-btn {
+      padding: 11px 18px;
+      border: none;
+      background: #e5e7eb;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+      color: #374151;
+      transition: 0.15s;
+    }
+    .tab-btn.active {
+      background: #2563eb;
+      color: #ffffff;
+    }
+    .tab-panel {
+      display: none;
+      gap: 28px;
+    }
+    .tab-panel.active {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    @media (max-width: 768px) {
+      body { padding: 12px; }
+      .container { padding: 16px; }
+      .tab-panel.active { grid-template-columns: 1fr; }
+    }
+    .slider-box {
+      margin-bottom: 14px;
+      background: #f9fafb;
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1px solid #e5e7eb;
+    }
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #2563eb;
+      cursor: pointer;
+    }
+    .result-card {
+      padding: 24px;
+      border-radius: 12px;
+      border-left: 8px solid #2e7d32;
+      background: #f8f9fa;
+      height: fit-content;
+    }
+    .card-tag {
+      color: #555555;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .card-value {
+      font-size: 28px;
+      font-weight: 700;
+      margin: 10px 0;
+    }
+    .card-metrics {
+      font-size: 15px;
+      line-height: 1.5;
+      color: #111827;
+    }
+    .card-advice {
+      font-size: 14px;
+      margin-top: 12px;
+      line-height: 1.5;
+      color: #374151;
+    }
+    .stats-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+      font-size: 14px;
+    }
+    .stats-table th, .stats-table td {
+      border: 1px solid #e5e7eb;
+      padding: 10px 12px;
+      text-align: left;
+    }
+    .stats-table th {
+      background: #f3f4f6;
+      font-weight: 700;
+    }
+  </style>
 </head>
 <body>
-<div class="box">
-<h1>🛢️ Цифровой двойник нефтепромысла</h1>
-<div class="sub">Интеллектуальная система мониторинга добычи, оборудования и экономики (Random Forest)</div>
-<div class="tabs">
-<button class="btn active" onclick="tab(0)">1. Дебит скважины</button>
-<button class="btn" onclick="tab(1)">2. Диагностика УЭЦН</button>
-<button class="btn" onclick="tab(2)">3. Трубопровод</button>
-<button class="btn" onclick="tab(3)">4. Экономика</button>
-</div>
-<div class="tab active" id="t0">
-<div>
-<div class="sg"><div class="sh"><span>Забойное давление (атм)</span><span id="vw1">180</span></div><input type="range" id="w1" min="50" max="250" step="5" value="180" oninput="c1()"></div>
-<div class="sg"><div class="sh"><span>Устьевое давление (атм)</span><span id="vw2">25</span></div><input type="range" id="w2" min="10" max="60" step="1" value="25" oninput="c1()"></div>
-<div class="sg"><div class="sh"><span>Обводненность (%)</span><span id="vw3">30</span></div><input type="range" id="w3" min="5" max="95" step="1" value="30" oninput="c1()"></div>
-<div class="sg"><div class="sh"><span>Газовый фактор (м³/т)</span><span id="vw4">120</span></div><input type="range" id="w4" min="30" max="300" step="10" value="120" oninput="c1()"></div>
-<div class="sg"><div class="sh"><span>Проницаемость пласта (мД)</span><span id="vw5">250</span></div><input type="range" id="w5" min="10" max="500" step="10" value="250" oninput="c1()"></div>
-<div class="sg"><div class="sh"><span>Температура пласта (°C)</span><span id="vw6">75</span></div><input type="range" id="w6" min="40" max="110" step="5" value="75" oninput="c1()"></div>
-</div>
-<div id="o1"></div>
-</div>
-<div class="tab" id="t1">
-<div>
-<div class="sg"><div class="sh"><span>Температура двигателя (°C)</span><span id="vp1">85</span></div><input type="range" id="p1" min="60" max="145" step="1" value="85" oninput="c2()"></div>
-<div class="sg"><div class="sh"><span>Вибрация насоса (мм/с)</span><span id="vp2">2.1</span></div><input type="range" id="p2" min="0.5" max="9.5" step="0.2" value="2.1" oninput="c2()"></div>
-<div class="sg"><div class="sh"><span>Ток двигателя (А)</span><span id="vp3">48</span></div><input type="range" id="p3" min="30" max="85" step="1" value="48" oninput="c2()"></div>
-<div class="sg"><div class="sh"><span>Давление на приеме (атм)</span><span id="vp4">55</span></div><input type="range" id="p4" min="15" max="90" step="1" value="55" oninput="c2()"></div>
-</div>
-<div id="o2"></div>
-</div>
-<div class="tab" id="t2">
-<div>
-<div class="sg"><div class="sh"><span>Давление на входе (атм)</span><span id="vt1">48</span></div><input type="range" id="u1" min="20" max="95" step="1" value="48" oninput="c3()"></div>
-<div class="sg"><div class="sh"><span>Давление на выходе (атм)</span><span id="vt2">42</span></div><input type="range" id="u2" min="5" max="65" step="1" value="42" oninput="c3()"></div>
-<div class="sg"><div class="sh"><span>Расход на входе (м³/ч)</span><span id="vt3">200</span></div><input type="range" id="u3" min="100" max="300" step="5" value="200" oninput="c3()"></div>
-<div class="sg"><div class="sh"><span>Расход на выходе (м³/ч)</span><span id="vt4">199</span></div><input type="range" id="u4" min="50" max="300" step="5" value="199" oninput="c3()"></div>
-<div class="sg"><div class="sh"><span>Температура нефти (°C)</span><span id="vt5">35</span></div><input type="range" id="u5" min="5" max="55" step="1" value="35" oninput="c3()"></div>
-</div>
-<div id="o3"></div>
-</div>
-<div class="tab" id="t3">
-<div>
-<div class="sg"><div class="sh"><span>Плотность нефти (кг/м³)</span><span id="ve1">845</span></div><input type="range" id="e1" min="800" max="930" step="2" value="845" oninput="c4()"></div>
-<div class="sg"><div class="sh"><span>Содержание серы (%)</span><span id="ve2">0.8</span></div><input type="range" id="e2" min="0.1" max="3.5" step="0.1" value="0.8" oninput="c4()"></div>
-<div class="sg"><div class="sh"><span>Соли и примеси (мг/л)</span><span id="ve3">80</span></div><input type="range" id="e3" min="10" max="500" step="10" value="80" oninput="c4()"></div>
-<div class="sg"><div class="sh"><span>Суточный дебит (т/сут)</span><span id="ve4">65</span></div><input type="range" id="e4" min="5" max="200" step="5" value="65" oninput="c4()"></div>
-</div>
-<div id="o4"></div>
-</div>
+<div class="container">
+  <h1>🛢️ Цифровой двойник нефтепромысла</h1>
+  <div class="subtitle">Интеллектуальная система мониторинга добычи, оборудования и экономики (Ансамбль Random Forest — 100 деревьев)</div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab(0)">1. Дебит скважины</button>
+    <button class="tab-btn" onclick="switchTab(1)">2. Диагностика УЭЦН</button>
+    <button class="tab-btn" onclick="switchTab(2)">3. Трубопровод</button>
+    <button class="tab-btn" onclick="switchTab(3)">4. Экономика</button>
+    <button class="tab-btn" onclick="switchTab(4)">5. Архитектура ИИ (Random Forest)</button>
+  </div>
+
+  <!-- МОДУЛЬ 1 -->
+  <div class="tab-panel active" id="panel0">
+    <div>
+      <div class="slider-box"><div class="slider-header"><span>Забойное давление (атм)</span><span id="val_w1">180</span></div><input type="range" id="w1" min="50" max="250" step="5" value="180" oninput="updateWell()"></div>
+      <div class="slider-box"><div class="slider-header"><span>Устьевое давление (атм)</span><span id="val_w2">25</span></div><input type="range" id="w2" min="10" max="60" step="1" value="25" oninput="updateWell()"></div>
+      <div class="slider-box"><div class="slider-header"><span>Обводненность (%)</span><span id="val_w3">30</span></div><input type="range" id="w3" min="5" max="95" step="1" value="30" oninput="updateWell()"></div>
+      <div class="slider-box"><div class="slider-header"><span>Газовый фактор (м³/т)</span><span id="val_w4">120</span></div><input type="range" id="w4" min="30" max="300" step="10" value="120" oninput="updateWell()"></div>
+      <div class="slider-box"><div class="slider-header"><span>Проницаемость пласта (мД)</span><span id="val_w5">250</span></div><input type="range" id="w5" min="10" max="500" step="10" value="250" oninput="updateWell()"></div>
+      <div class="slider-box"><div class="slider-header"><span>Температура пласта (°C)</span><span id="val_w6">75</span></div><input type="range" id="w6" min="40" max="110" step="5" value="75" oninput="updateWell()"></div>
+    </div>
+    <div id="out_well"></div>
+  </div>
+
+  <!-- МОДУЛЬ 2 -->
+  <div class="tab-panel" id="panel1">
+    <div>
+      <div class="slider-box"><div class="slider-header"><span>Температура двигателя (°C)</span><span id="val_p1">85</span></div><input type="range" id="p1" min="60" max="145" step="1" value="85" oninput="updatePump()"></div>
+      <div class="slider-box"><div class="slider-header"><span>Вибрация насоса (мм/с)</span><span id="val_p2">2.1</span></div><input type="range" id="p2" min="0.5" max="9.5" step="0.2" value="2.1" oninput="updatePump()"></div>
+      <div class="slider-box"><div class="slider-header"><span>Ток двигателя (А)</span><span id="val_p3">48</span></div><input type="range" id="p3" min="30" max="85" step="1" value="48" oninput="updatePump()"></div>
+      <div class="slider-box"><div class="slider-header"><span>Давление на приеме (атм)</span><span id="val_p4">55</span></div><input type="range" id="p4" min="15" max="90" step="1" value="55" oninput="updatePump()"></div>
+    </div>
+    <div id="out_pump"></div>
+  </div>
+
+  <!-- МОДУЛЬ 3 -->
+  <div class="tab-panel" id="panel2">
+    <div>
+      <div class="slider-box"><div class="slider-header"><span>Давление на входе (атм)</span><span id="val_t1">48</span></div><input type="range" id="t1" min="20" max="95" step="1" value="48" oninput="updatePipe()"></div>
+      <div class="slider-box"><div class="slider-header"><span>Давление на выходе (атм)</span><span id="val_t2">42</span></div><input type="range" id="t2" min="5" max="65" step="1" value="42" oninput="updatePipe()"></div>
+      <div class="slider-box"><div class="slider-header"><span>Расход на входе (м³/ч)</span><span id="val_t3">200</span></div><input type="range" id="t3" min="100" max="300" step="5" value="200" oninput="updatePipe()"></div>
+      <div class="slider-box"><div class="slider-header"><span>Расход на выходе (м³/ч)</span><span id="val_t4">199</span></div><input type="range" id="t4" min="50" max="300" step="5" value="199" oninput="updatePipe()"></div>
+      <div class="slider-box"><div class="slider-header"><span>Температура нефти (°C)</span><span id="val_t5">35</span></div><input type="range" id="t5" min="5" max="55" step="1" value="35" oninput="updatePipe()"></div>
+    </div>
+    <div id="out_pipe"></div>
+  </div>
+
+  <!-- МОДУЛЬ 4 -->
+  <div class="tab-panel" id="panel3">
+    <div>
+      <div class="slider-box"><div class="slider-header"><span>Плотность нефти (кг/м³)</span><span id="val_e1">845</span></div><input type="range" id="e1" min="800" max="930" step="2" value="845" oninput="updateEcon()"></div>
+      <div class="slider-box"><div class="slider-header"><span>Содержание серы (%)</span><span id="val_e2">0.8</span></div><input type="range" id="e2" min="0.1" max="3.5" step="0.1" value="0.8" oninput="updateEcon()"></div>
+      <div class="slider-box"><div class="slider-header"><span>Соли и примеси (мг/л)</span><span id="val_e3">80</span></div><input type="range" id="e3" min="10" max="500" step="10" value="80" oninput="updateEcon()"></div>
+      <div class="slider-box"><div class="slider-header"><span>Суточный дебит (т/сут)</span><span id="val_e4">65</span></div><input type="range" id="e4" min="5" max="200" step="5" value="65" oninput="updateEcon()"></div>
+    </div>
+    <div id="out_econ"></div>
+  </div>
+
+  <!-- МОДУЛЬ 5 (ДИАГНОСТИКА САМОГО АЛГОРИТМА) -->
+  <div class="tab-panel" id="panel4">
+    <div id="model_diagnostics"></div>
+    <div id="feature_importance"></div>
+  </div>
 </div>
 <script>
-const $=i=>document.getElementById(i);
-let seed=42;
-function rnd(){seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296;}
-function uni(a,b){return a+(b-a)*rnd();}
-function norm(){return(rnd()+rnd()+rnd()-1.5)*1.5;}
-class RF{
-constructor(nt=30,md=6,ic=false,nc=2){this.nt=nt;this.md=md;this.ic=ic;this.nc=nc;this.tr=[];}
-leaf(Y){if(!this.ic)return Y.reduce((a,b)=>a+b,0)/Y.length;let c=new Array(this.nc).fill(0);for(let y of Y)c[y]++;return c.map(v=>v/Y.length);}
-imp(Y){if(!this.ic){let m=Y.reduce((a,b)=>a+b,0)/Y.length,s=0;for(let y of Y)s+=(y-m)*(y-m);return s/Y.length;}let c=new Array(this.nc).fill(0);for(let y of Y)c[y]++;let g=1;for(let v of c){let p=v/Y.length;g-=p*p;}return g;}
-build(X,Y,d){
-if(d>=this.md||Y.length<6||this.imp(Y)<1e-4)return{v:this.leaf(Y)};
-let nf=X.at(0).length,m=Math.max(1,Math.floor(Math.sqrt(nf))),fs=[];
-while(fs.length<m){let f=Math.floor(rnd()*nf);if(!fs.includes(f))fs.push(f);}
-let bg=0,bf=-1,bt=0,bL=[],bR=[],ci=this.imp(Y);
-for(let f of fs){for(let k=0;k<6;k++){
-let t=X.at(Math.floor(rnd()*X.length)).at(f),L=[],R=[];
-for(let i=0;i<X.length;i++)(X.at(i).at(f)<=t?L:R).push(i);
-if(L.length<3||R.length<3)continue;
-let g=ci-(L.length*this.imp(L.map(i=>Y.at(i)))+R.length*this.imp(R.map(i=>Y.at(i))))/Y.length;
-if(g>bg){bg=g;bf=f;bt=t;bL=L;bR=R;}
-}}
-if(bf===-1)return{v:this.leaf(Y)};
-return{f:bf,t:bt,l:this.build(bL.map(i=>X.at(i)),bL.map(i=>Y.at(i)),d+1),r:this.build(bR.map(i=>X.at(i)),bR.map(i=>Y.at(i)),d+1)};
+const getEl = (id) => document.getElementById(id);
+
+class SeededRandomGenerator {
+  constructor(seedValue = 42) {
+    this.state = seedValue;
+  }
+  next() {
+    this.state = (this.state * 1664525 + 1013904223) % 4294967296;
+    return this.state / 4294967296;
+  }
+  uniform(minVal, maxVal) {
+    return minVal + (maxVal - minVal) * this.next();
+  }
+  normal(mean = 0, stdDev = 1) {
+    const u1 = Math.max(1e-7, this.next());
+    const u2 = this.next();
+    const z0 = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+    return mean + z0 * stdDev;
+  }
+  choiceInt(maxExclusive) {
+    return Math.floor(this.next() * maxExclusive);
+  }
 }
-fit(X,Y){for(let t=0;t<this.nt;t++){let bX=[],bY=[];for(let i=0;i<X.length;i++){let j=Math.floor(rnd()*X.length);bX.push(X.at(j));bY.push(Y.at(j));}this.tr.push(this.build(bX,bY,0));}}
-pt(n,x){while(n.v===undefined)n=x.at(n.f)<=n.t?n.l:n.r;return n.v;}
-pred(x){if(!this.ic){let s=0;for(let t of this.tr)s+=this.pt(t,x);return s/this.nt;}let p=new Array(this.nc).fill(0);for(let t of this.tr){let v=this.pt(t,x);for(let c=0;c<this.nc;c++)p[c]+=v.at(c);}return p.map(v=>v/this.nt);}
+
+class DecisionTreeNode {
+  constructor() {
+    this.featureIndex = -1;
+    this.threshold = 0;
+    this.leftChild = null;
+    this.rightChild = null;
+    this.prediction = null;
+    this.samplesCount = 0;
+  }
+  isLeaf() {
+    return this.prediction !== null;
+  }
 }
-let X1=[],Y1=[];for(let i=0;i<700;i++){let a=uni(50,250),b=uni(10,60),c=uni(5,95),d=uni(30,300),e=uni(10,500),f=uni(40,110);X1.push([a,b,c,d,e,f]);Y1.push(Math.max(2,.15*e+.3*(a-b)-.8*c+.05*d+.12*(f-60)+norm()*6));}
-const rfW=new RF(30,6,false);rfW.fit(X1,Y1);
-let X2=[],Y2=[];for(let i=0;i<800;i++){let a=uni(60,145),b=uni(.5,9.5),c=uni(30,85),d=uni(15,90),rk=(a>115?2:0)+(b>5.5?2:0)+(c>70?1:0)+(d<25?1:0);X2.push([a,b,c,d]);Y2.push((rk>=2)^(rnd()<.08)?1:0);}
-const rfP=new RF(30,6,true,2);rfP.fit(X2,Y2);
-let X3=[],Y3=[];for(let i=0;i<800;i++){let pi=uni(35,65),po=pi-uni(2,10),qi=uni(120,300),qo=qi-uni(0,2.5),to=uni(22,55),sc=rnd()<.6?0:(rnd()<.5?1:2);if(sc===1){po-=uni(10,20);qo-=uni(15,45);}if(sc===2){pi+=uni(15,28);to=uni(6,17);}X3.push([pi,po,qi,qo,to,pi-po,qi-qo]);Y3.push(sc);}
-const rfT=new RF(30,6,true,3);rfT.fit(X3,Y3);
-let X4=[],Y4=[];for(let i=0;i<700;i++){let a=uni(800,930),b=uni(.1,3.5),c=uni(10,500);X4.push([a,b,c]);Y4.push(Math.max(18,48-.06*(a-800)-2.5*b-.005*c+norm()*.4));}
-const rfQ=new RF(30,6,false);rfQ.fit(X4,Y4);
-const box=(t,m,s,a,c,b)=>`<div class="card" style="border-left-color:${c};background:${b}"><div class="ct">${t}</div><div class="cm" style="color:${c}">${m}</div><div class="cs">${s}</div>${a?`<div class="ca">${a}</div>`:''}</div>`;
-function tab(n){document.querySelectorAll('.btn').forEach((b,i)=>b.classList.toggle('active',i===n));document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',i===n));}
-function c1(){
-let a=+$('w1').value,b=+$('w2').value,c=+$('w3').value,d=+$('w4').value,e=+$('w5').value,f=+$('w6').value;
-$('vw1').innerText=a;$('vw2').innerText=b;$('vw3').innerText=c;$('vw4').innerText=d;$('vw5').innerText=e;$('vw6').innerText=f;
-let r=rfW.pred([a,b,c,d,e,f]),cl,bg,ad;
-if(r>80){cl='#2e7d32';bg='#e8f5e9';ad='Высокая продуктивность пласта. Штатный режим отбора.';}
-else if(r>40){cl='#ef6c00';bg='#fff3e0';ad='Средний дебит. Рекомендуется оптимизация депрессии.';}
-else{cl='#c62828';bg='#ffebee';ad='Низкий дебит / высокая обводненность. Требуется ГТМ.';}
-</script>
-</body>
-</html>
-<script>
-const $=i=>document.getElementById(i);let seed=42;
-function rnd(){seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296;}
-function uni(a,b){return a+(b-a)*rnd();}
-function norm(){return(rnd()+rnd()+rnd()-1.5)*1.5;}
-class RF{
-constructor(nt=30,md=6,ic=false,nc=2){this.nt=nt;this.md=md;this.ic=ic;this.nc=nc;this.tr=[];}
-leaf(Y){if(!this.ic)return Y.reduce((a,b)=>a+b,0)/Y.length;let c=new Array(this.nc).fill(0);for(let y of Y)c[y]++;return c.map(v=>v/Y.length);}
-imp(Y){if(!this.ic){let m=Y.reduce((a,b)=>a+b,0)/Y.length,s=0;for(let y of Y)s+=(y-m)*(y-m);return s/Y.length;}let c=new Array(this.nc).fill(0);for(let y of Y)c[y]++;let g=1;for(let v of c){let p=v/Y.length;g-=p*p;}return g;}
-build(X,Y,d){if(d>=this.md||Y.length<6||this.imp(Y)<1e-4)return{v:this.leaf(Y)};let nf=X.at(0).length,m=Math.max(1,Math.floor(Math.sqrt(nf))),fs=[];while(fs.length<m){let f=Math.floor(rnd()*nf);if(!fs.includes(f))fs.push(f);}let bg=0,bf=-1,bt=0,bL=[],bR=[],ci=this.imp(Y);for(let f of fs){for(let k=0;k<6;k++){let t=X.at(Math.floor(rnd()*X.length)).at(f),L=[],R=[];for(let i=0;i<X.length;i++)(X.at(i).at(f)<=t?L:R).push(i);if(L.length<3||R.length<3)continue;let g=ci-(L.length*this.imp(L.map(i=>Y.at(i)))+R.length*this.imp(R.map(i=>Y.at(i))))/Y.length;if(g>bg){bg=g;bf=f;bt=t;bL=L;bR=R;}}}if(bf===-1)return{v:this.leaf(Y)};return{f:bf,t:bt,l:this.build(bL.map(i=>X.at(i)),bL.map(i=>Y.at(i)),d+1),r:this.build(bR.map(i=>X.at(i)),bR.map(i=>Y.at(i)),d+1)};}
-fit(X,Y){for(let t=0;t<this.nt;t++){let bX=[],bY=[];for(let i=0;i<X.length;i++){let j=Math.floor(rnd()*X.length);bX.push(X.at(j));bY.push(Y.at(j));}this.tr.push(this.build(bX,bY,0));}}
-pt(n,x){while(n.v===undefined)n=x.at(n.f)<=n.t?n.l:n.r;return n.v;}
-pred(x){if(!this.ic){let s=0;for(let t of this.tr)s+=this.pt(t,x);return s/this.nt;}let p=new Array(this.nc).fill(0);for(let t of this.tr){let v=this.pt(t,x);for(let c=0;c<this.nc;c++)p[c]+=v.at(c);}return p.map(v=>v/this.nt);}
+
+class RandomForestModel {
+  constructor({ nEstimators = 100, maxDepth = 7, minSamplesSplit = 6, isClassifier = false, nClasses = 2, seed = 42 }) {
+    this.nEstimators = nEstimators;
+    this.maxDepth = maxDepth;
+    this.minSamplesSplit = minSamplesSplit;
+    this.isClassifier = isClassifier;
+    this.nClasses = nClasses;
+    this.rng = new SeededRandomGenerator(seed);
+    this.trees = [];
+    this.featureImportances = [];
+    this.totalNodesCount = 0;
+    this.trainingTimeMs = 0;
+    this.datasetSize = 0;
+  }
+
+  computeLeafValue(targets) {
+    if (!this.isClassifier) {
+      let sum = 0;
+      for (let i = 0; i < targets.length; i++) sum += targets.at(i);
+      return sum / targets.length;
+    }
+    const counts = new Array(this.nClasses).fill(0);
+    for (let i = 0; i < targets.length; i++) {
+      counts[targets.at(i)] += 1;
+    }
+    return counts.map((count) => count / targets.length);
+  }
+
+  computeImpurity(targets) {
+    const n = targets.length;
+    if (n === 0) return 0;
+    if (!this.isClassifier) {
+      let mean = 0;
+      for (let i = 0; i < n; i++) mean += targets.at(i);
+      mean /= n;
+      let mse = 0;
+      for (let i = 0; i < n; i++) {
+        const diff = targets.at(i) - mean;
+        mse += diff * diff;
+      }
+      return mse / n;
+    }
+    const counts = new Array(this.nClasses).fill(0);
+    for (let i = 0; i < n; i++) counts[targets.at(i)] += 1;
+    let gini = 1.0;
+    for (let c = 0; c < this.nClasses; c++) {
+      const prob = counts.at(c) / n;
+      gini -= prob * prob;
+    }
+    return gini;
+  }
+
+  selectRandomFeatures(totalFeatures) {
+    const maxFeatures = Math.max(1, Math.floor(Math.sqrt(totalFeatures)));
+    const selected = [];
+    while (selected.length < maxFeatures) {
+      const candidate = this.rng.choiceInt(totalFeatures);
+      if (!selected.includes(candidate)) {
+        selected.push(candidate);
+      }
+    }
+    return selected;
+  }
+
+  buildDecisionTree(features, targets, depth) {
+    this.totalNodesCount += 1;
+    const node = new DecisionTreeNode();
+    node.samplesCount = targets.length;
+
+    const currentImpurity = this.computeImpurity(targets);
+    if (depth >= this.maxDepth || targets.length < this.minSamplesSplit || currentImpurity < 1e-5) {
+      node.prediction = this.computeLeafValue(targets);
+      return node;
+    }
+
+    const totalFeatures = features.at(0).length;
+    const candidateFeatures = this.selectRandomFeatures(totalFeatures);
+
+    let bestGain = 0;
+    let bestFeature = -1;
+    let bestThreshold = 0;
+    let bestLeftIdx = [];
+    let bestRightIdx = [];
+
+    for (let fIdx = 0; fIdx < candidateFeatures.length; fIdx++) {
+      const feature = candidateFeatures.at(fIdx);
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const randomRow = this.rng.choiceInt(features.length);
+        const threshold = features.at(randomRow).at(feature);
+        const leftIdx = [];
+        const rightIdx = [];
+
+        for (let i = 0; i < features.length; i++) {
+          if (features.at(i).at(feature) <= threshold) {
+            leftIdx.push(i);
+          } else {
+            rightIdx.push(i);
+          }
+        }
+
+        if (leftIdx.length < 3 || rightIdx.length < 3) continue;
+
+        const leftTargets = leftIdx.map((idx) => targets.at(idx));
+        const rightTargets = rightIdx.map((idx) => targets.at(idx));
+        const weightedImpurity =
+          (leftIdx.length * this.computeImpurity(leftTargets) +
+           rightIdx.length * this.computeImpurity(rightTargets)) / targets.length;
+        const gain = currentImpurity - weightedImpurity;
+
+        if (gain > bestGain) {
+          bestGain = gain;
+          bestFeature = feature;
+          bestThreshold = threshold;
+          bestLeftIdx = leftIdx;
+          bestRightIdx = rightIdx;
+        }
+      }
+    }
+
+    if (bestFeature === -1) {
+      node.prediction = this.computeLeafValue(targets);
+      return node;
+    }
+
+    this.featureImportances[bestFeature] += bestGain * targets.length;
+    node.featureIndex = bestFeature;
+    node.threshold = bestThreshold;
+
+    const leftX = bestLeftIdx.map((idx) => features.at(idx));
+    const leftY = bestLeftIdx.map((idx) => targets.at(idx));
+    const rightX = bestRightIdx.map((idx) => features.at(idx));
+    const rightY = bestRightIdx.map((idx) => targets.at(idx));
+
+    node.leftChild = this.buildDecisionTree(leftX, leftY, depth + 1);
+    node.rightChild = this.buildDecisionTree(rightX, rightY, depth + 1);
+    return node;
+  }
+
+  fit(features, targets) {
+    const startTime = performance.now();
+    this.datasetSize = features.length;
+    const numFeatures = features.at(0).length;
+    this.featureImportances = new Array(numFeatures).fill(0);
+    this.trees = [];
+    this.totalNodesCount = 0;
+
+    for (let t = 0; t < this.nEstimators; t++) {
+      const bootX = [];
+      const bootY = [];
+      for (let i = 0; i < features.length; i++) {
+        const sampleIdx = this.rng.choiceInt(features.length);
+        bootX.push(features.at(sampleIdx));
+        bootY.push(targets.at(sampleIdx));
+      }
+      this.trees.push(this.buildDecisionTree(bootX, bootY, 0));
+    }
+
+    const totalImp = this.featureImportances.reduce((acc, v) => acc + v, 0) || 1;
+    this.featureImportances = this.featureImportances.map((v) => (v / totalImp) * 100);
+    this.trainingTimeMs = Math.round(performance.now() - startTime);
+  }
+
+  traverseTree(node, sample) {
+    let curr = node;
+    while (!curr.isLeaf()) {
+      if (sample.at(curr.featureIndex) <= curr.threshold) {
+        curr = curr.leftChild;
+      } else {
+        curr = curr.rightChild;
+      }
+    }
+    return curr.prediction;
+  }
+
+  predict(sample) {
+    if (!this.isClassifier) {
+      let sum = 0;
+      for (let t = 0; t < this.nEstimators; t++) {
+        sum += this.traverseTree(this.trees.at(t), sample);
+      }
+      return sum / this.nEstimators;
+    }
+    const avgProbs = new Array(this.nClasses).fill(0);
+    for (let t = 0; t < this.nEstimators; t++) {
+      const treeProbs = this.traverseTree(this.trees.at(t), sample);
+      for (let c = 0; c < this.nClasses; c++) {
+        avgProbs[c] += treeProbs.at(c);
+      }
+    }
+    return avgProbs.map((p) => p / this.nEstimators);
+  }
 }
-let X1=[],Y1=[];for(let i=0;i<700;i++){let a=uni(50,250),b=uni(10,60),c=uni(5,95),d=uni(30,300),e=uni(10,500),f=uni(40,110);X1.push([a,b,c,d,e,f]);Y1.push(Math.max(2,.15*e+.3*(a-b)-.8*c+.05*d+.12*(f-60)+norm()*6));}
-const rfW=new RF(30,6,false);rfW.fit(X1,Y1);
-let X2=[],Y2=[];for(let i=0;i<800;i++){let a=uni(60,145),b=uni(.5,9.5),c=uni(30,85),d=uni(15,90),rk=(a>115?2:0)+(b>5.5?2:0)+(c>70?1:0)+(d<25?1:0);X2.push([a,b,c,d]);Y2.push((rk>=2)^(rnd()<.08)?1:0);}
-const rfP=new RF(30,6,true,2);rfP.fit(X2,Y2);
-let X3=[],Y3=[];for(let i=0;i<800;i++){let pi=uni(35,65),po=pi-uni(2,10),qi=uni(120,300),qo=qi-uni(0,2.5),to=uni(22,55),sc=rnd()<.6?0:(rnd()<.5?1:2);if(sc===1){po-=uni(10,20);qo-=uni(15,45);}if(sc===2){pi+=uni(15,28);to=uni(6,17);}X3.push([pi,po,qi,qo,to,pi-po,qi-qo]);Y3.push(sc);}
-const rfT=new RF(30,6,true,3);rfT.fit(X3,Y3);
-let X4=[],Y4=[];for(let i=0;i<700;i++){let a=uni(800,930),b=uni(.1,3.5),c=uni(10,500);X4.push([a,b,c]);Y4.push(Math.max(18,48-.06*(a-800)-2.5*b-.005*c+norm()*.4));}
-const rfQ=new RF(30,6,false);rfQ.fit(X4,Y4);
-const box=(t,m,s,a,c,b)=>`<div class="card" style="border-left-color:${c};background:${b}"><div class="ct">${t}</div><div class="cm" style="color:${c}">${m}</div><div class="cs">${s}</div>${a?`<div class="ca">${a}</div>`:''}</div>`;
-function tab(n){document.querySelectorAll('.btn').forEach((b,i)=>b.classList.toggle('active',i===n));document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',i===n));}
-function c1(){let a=+$('w1').value,b=+$('w2').value,c=+$('w3').value,d=+$('w4').value,e=+$('w5').value,f=+$('w6').value;$('vw1').innerText=a;$('vw2').innerText=b;$('vw3').innerText=c;$('vw4').innerText=d;$('vw5').innerText=e;$('vw6').innerText=f;let r=rfW.pred([a,b,c,d,e,f]),cl,bg,ad;if(r>80){cl='#2e7d32';bg='#e8f5e9';ad='Высокая продуктивность пласта. Штатный режим отбора.';}else if(r>40){cl='#ef6c00';bg='#fff3e0';ad='Средний дебит. Рекомендуется оптимизация депрессии.';}else{cl='#c62828';bg='#ffebee';ad='Низкий дебит / высокая обводненность. Требуется ГТМ.';}$('o1').innerHTML=box('ПРОГНОЗ ДЕБИТА НЕФТИ',r.toFixed(2)+' т/сут','Ансамбль Random Forest (30 деревьев)',`<b>Рекомендация:</b> ${ad}`,cl,bg);}
-function c2(){let a=+$('p1').value,b=+$('p2').value,c=+$('p3').value,d=+$('p4').value;$('vp1').innerText=a;$('vp2').innerText=b.toFixed(1);$('vp3').innerText=c;$('vp4').innerText=d;let pr=rfP.pred([a,b,c,d]).at(1)*100,s,cl,bg,ad;if(pr<35){s='ШТАТНАЯ РАБОТА (НОРМА)';cl='#2e7d32';bg='#e8f5e9';ad='Параметры в норме. Вмешательство не требуется.';}else if(pr<70){s='ПРЕДУПРЕЖДЕНИЕ (ИЗНОС)';cl='#ef6c00';bg='#fff3e0';ad='Снизьте частоту вращения насоса и усильте контроль.';}else{s='КРИТИЧЕСКИЙ РИСК ОТКАЗА!';cl='#c62828';bg='#ffebee';ad='Высокий риск перегрева/заклинивания! Требуется остановка.';}$('o2').innerHTML=box('ДИАГНОСТИКА УЭЦН',s,`Вероятность отказа (48 ч): <b>${pr.toFixed(1)}%</b>`,`<b>Рекомендация:</b> ${ad}`,cl,bg);}
-function c3(){let a=+$('u1').value,b=+$('u2').value,c=+$('u3').value,d=+$('u4').value,e=+$('u5').value;$('vt1').innerText=a;$('vt2').innerText=b;$('vt3').innerText=c;$('vt4').innerText=d;$('vt5').innerText=e;let dp=a-b,dq=c-d,pr=rfT.pred([a,b,c,d,e,dp,dq]),cls=pr.indexOf(Math.max(...pr)),cf=(pr.at(cls)*100).toFixed(1),s,cl,bg,ad;if(cls===1){s='ТРЕВОГА: УТЕЧКА!';cl='#c62828';bg='#ffebee';ad=`Потеря объема ${dq.toFixed(1)} м³/ч! Срочно перекрыть задвижки.`;}else if(cls===2){s='ПРЕДУПРЕЖДЕНИЕ: ПАРАФИНОВЫЙ ЗАСОР';cl='#ef6c00';bg='#fff3e0';ad=`Перепад ${dp.toFixed(1)} атм при низкой температуре. Запустить скребок.`;}else{s='ШТАТНАЯ ПЕРЕКАЧКА (НОРМА)';cl='#2e7d32';bg='#e8f5e9';ad='Герметичность подтверждена. Баланс в норме.';}$('o3').innerHTML=box('КОНТРОЛЬ ТРУБОПРОВОДА',s,`Перепад: <b>${dp.toFixed(1)} атм</b> | Потеря: <b>${dq.toFixed(1)} м³/ч</b> | Уверенность леса: <b>${cf}%</b>`,`<b>Действие:</b> ${ad}`,cl,bg);}
-function c4(){let a=+$('e1').value,b=+$('e2').value,c=+$('e3').value,d=+$('e4').value;$('ve1').innerText=a;$('ve2').innerText=b.toFixed(1);$('ve3').innerText=c;$('ve4').innerText=d;let p=rfQ.pred([a,b,c]),rv=p*d,g,cl,bg,ad;if(a<850&&b<.6){g='ОСОБО ЛЕГКАЯ / ЭТАЛОННАЯ';cl='#2e7d32';bg='#e8f5e9';ad='Максимальная экспортная цена.';}else if(a<885&&b<1.8){g='СРЕДНЯЯ / СТАНДАРТНАЯ (Urals)';cl='#1565c0';bg='#e3f2fd';ad='Стандартное сырье для НПЗ.';}else{g='ТЯЖЕЛАЯ / ВЫСОКОСЕРНИСТАЯ';cl='#ef6c00';bg='#fff3e0';ad='Требуется обессоливание и смешивание.';}$('o4').innerHTML=box('КАЧЕСТВО И ЭКОНОМИКА',g,`Цена 1 т: <b>${p.toFixed(2)} тыс. руб.</b> | Выручка: <b>${rv.toFixed(1)} тыс. руб./сут</b>`,`<b>Рекомендация:</b> ${ad}`,cl,bg);}
-c1();c2();c3();c4();
+const dataGen = new SeededRandomGenerator(101);
+
+const X_well = [], Y_well = [];
+for (let i = 0; i < 1000; i++) {
+  const pZab = dataGen.uniform(50, 250);
+  const pUst = dataGen.uniform(10, 60);
+  const water = dataGen.uniform(5, 95);
+  const gas = dataGen.uniform(30, 300);
+  const perm = dataGen.uniform(10, 500);
+  const temp = dataGen.uniform(40, 110);
+  X_well.push([pZab, pUst, water, gas, perm, temp]);
+  const debit = Math.max(2.0, 0.15 * perm + 0.3 * (pZab - pUst) - 0.8 * water + 0.05 * gas + 0.12 * (temp - 60) + dataGen.normal(0, 6));
+  Y_well.push(debit);
+}
+const modelWell = new RandomForestModel({ nEstimators: 100, maxDepth: 7, isClassifier: false, seed: 42 });
+modelWell.fit(X_well, Y_well);
+
+const X_pump = [], Y_pump = [];
+for (let i = 0; i < 1200; i++) {
+  const tMot = dataGen.uniform(60, 145);
+  const vib = dataGen.uniform(0.5, 9.5);
+  const curr = dataGen.uniform(30, 85);
+  const pIn = dataGen.uniform(15, 90);
+  const riskScore = (tMot > 115 ? 2 : 0) + (vib > 5.5 ? 2 : 0) + (curr > 70 ? 1 : 0) + (pIn < 25 ? 1 : 0);
+  const isFault = ((riskScore >= 2) ^ (dataGen.next() < 0.08)) ? 1 : 0;
+  X_pump.push([tMot, vib, curr, pIn]);
+  Y_pump.push(isFault);
+}
+const modelPump = new RandomForestModel({ nEstimators: 100, maxDepth: 7, isClassifier: true, nClasses: 2, seed: 101 });
+modelPump.fit(X_pump, Y_pump);
+
+const X_pipe = [], Y_pipe = [];
+for (let i = 0; i < 1200; i++) {
+  let pIn = dataGen.uniform(35, 65);
+  let pOut = pIn - dataGen.uniform(2, 10);
+  let qIn = dataGen.uniform(120, 300);
+  let qOut = qIn - dataGen.uniform(0, 2.5);
+  let tOil = dataGen.uniform(22, 55);
+  const r = dataGen.next();
+  const scenario = r < 0.60 ? 0 : (r < 0.80 ? 1 : 2);
+  if (scenario === 1) {
+    pOut -= dataGen.uniform(10, 20);
+    qOut -= dataGen.uniform(15, 45);
+  } else if (scenario === 2) {
+    pIn += dataGen.uniform(15, 28);
+    tOil = dataGen.uniform(6, 17);
+  }
+  X_pipe.push([pIn, pOut, qIn, qOut, tOil, pIn - pOut, qIn - qOut]);
+  Y_pipe.push(scenario);
+}
+const modelPipe = new RandomForestModel({ nEstimators: 100, maxDepth: 7, isClassifier: true, nClasses: 3, seed: 202 });
+modelPipe.fit(X_pipe, Y_pipe);
+
+const X_qual = [], Y_qual = [];
+for (let i = 0; i < 1000; i++) {
+  const dens = dataGen.uniform(800, 930);
+  const sulf = dataGen.uniform(0.1, 3.5);
+  const salt = dataGen.uniform(10, 500);
+  X_qual.push([dens, sulf, salt]);
+  const price = Math.max(18.0, 48.0 - 0.06 * (dens - 800) - 2.5 * sulf - 0.005 * salt + dataGen.normal(0, 0.5));
+  Y_qual.push(price);
+}
+const modelQual = new RandomForestModel({ nEstimators: 100, maxDepth: 7, isClassifier: false, seed: 303 });
+modelQual.fit(X_qual, Y_qual);
+
+function renderCard(tag, value, metrics, advice, color, bg) {
+  return `<div class="result-card" style="border-left-color:${color};background:${bg}">
+    <div class="card-tag">${tag}</div>
+    <div class="card-value" style="color:${color}">${value}</div>
+    <div class="card-metrics">${metrics}</div>
+    <div class="card-advice">${advice}</div>
+  </div>`;
+}
+
+function switchTab(index) {
+  document.querySelectorAll('.tab-btn').forEach((btn, i) => btn.classList.toggle('active', i === index));
+  document.querySelectorAll('.tab-panel').forEach((panel, i) => panel.classList.toggle('active', i === index));
+}
+function updateWell() {
+  const w1 = +getEl('w1').value; getEl('val_w1').innerText = w1;
+  const w2 = +getEl('w2').value; getEl('val_w2').innerText = w2;
+  const w3 = +getEl('w3').value; getEl('val_w3').innerText = w3;
+  const w4 = +getEl('w4').value; getEl('val_w4').innerText = w4;
+  const w5 = +getEl('w5').value; getEl('val_w5').innerText = w5;
+  const w6 = +getEl('w6').value; getEl('val_w6').innerText = w6;
+
+  const debit = modelWell.predict([w1, w2, w3, w4, w5, w6]);
+  let color, bg, advice;
+  if (debit > 80) {
+    color = '#2e7d32'; bg = '#e8f5e9'; advice = 'Высокая продуктивность пласта. Рекомендуется штатный режим отбора.';
+  } else if (debit > 40) {
+    color = '#ef6c00'; bg = '#fff3e0'; advice = 'Средний дебит. Рекомендуется оптимизация депрессии на пласт.';
+  } else {
+    color = '#c62828'; bg = '#ffebee'; advice = 'Низкий дебит / высокая обводненность. Требуется ГТМ.';
+  }
+  getEl('out_well').innerHTML = renderCard('ПРОГНОЗ ДЕБИТА НЕФТИ', `${debit.toFixed(2)} т/сут`, 'Ансамбль RandomForestRegressor (100 деревьев, выборка 1000 скважин)', `<b>Рекомендация:</b> ${advice}`, color, bg);
+}
+
+function updatePump() {
+  const p1 = +getEl('p1').value; getEl('val_p1').innerText = p1;
+  const p2 = +getEl('p2').value; getEl('val_p2').innerText = p2.toFixed(1);
+  const p3 = +getEl('p3').value; getEl('val_p3').innerText = p3;
+  const p4 = +getEl('p4').value; getEl('val_p4').innerText = p4;
+
+  const probs = modelPump.predict([p1, p2, p3, p4]);
+  const faultProb = probs.at(1) * 100;
+  let status, color, bg, advice;
+  if (faultProb < 35) {
+    status = 'ШТАТНАЯ РАБОТА (НОРМА)'; color = '#2e7d32'; bg = '#e8f5e9'; advice = 'Параметры в норме. Вмешательство не требуется.';
+  } else if (faultProb < 70) {
+    status = 'ПРЕДУПРЕЖДЕНИЕ (ИЗНОС)'; color = '#ef6c00'; bg = '#fff3e0'; advice = 'Снизьте частоту вращения насоса и усильте контроль.';
+  } else {
+    status = 'КРИТИЧЕСКИЙ РИСК ОТКАЗА!'; color = '#c62828'; bg = '#ffebee'; advice = 'Высокий риск перегрева/заклинивания! Требуется остановка.';
+  }
+  getEl('out_pump').innerHTML = renderCard('ДИАГНОСТИКА УЭЦН (100 ДЕРЕВЬЕВ)', status, `Вероятность отказа (48 ч): <b>${faultProb.toFixed(1)}%</b>`, `<b>Рекомендация:</b> ${advice}`, color, bg);
+}
+
+function updatePipe() {
+  const t1 = +getEl('t1').value; getEl('val_t1').innerText = t1;
+  const t2 = +getEl('t2').value; getEl('val_t2').innerText = t2;
+  const t3 = +getEl('t3').value; getEl('val_t3').innerText = t3;
+  const t4 = +getEl('t4').value; getEl('val_t4').innerText = t4;
+  const t5 = +getEl('t5').value; getEl('val_t5').innerText = t5;
+
+  const dp = t1 - t2;
+  const dq = t3 - t4;
+  const probs = modelPipe.predict([t1, t2, t3, t4, t5, dp, dq]);
+  const bestClass = probs.indexOf(Math.max(...probs));
+  const confidence = (probs.at(bestClass) * 100).toFixed(1);
+
+  let status, color, bg, advice;
+  if (bestClass === 1) {
+    status = 'ТРЕВОГА: УТЕЧКА!'; color = '#c62828'; bg = '#ffebee'; advice = `Потеря объема ${dq.toFixed(1)} м³/ч! Срочно перекрыть задвижки.`;
+  } else if (bestClass === 2) {
+    status = 'ПРЕДУПРЕЖДЕНИЕ: ПАРАФИНОВЫЙ ЗАСОР'; color = '#ef6c00'; bg = '#fff3e0'; advice = `Перепад ${dp.toFixed(1)} атм при низкой температуре. Запустить скребок.`;
+  } else {
+    status = 'ШТАТНАЯ ПЕРЕКАЧКА (НОРМА)'; color = '#2e7d32'; bg = '#e8f5e9'; advice = 'Герметичность подтверждена. Баланс в норме.';
+  }
+  getEl('out_pipe').innerHTML = renderCard('КОНТРОЛЬ ТРУБОПРОВОДА (100 ДЕРЕВЬЕВ)', status, `Перепад: <b>${dp.toFixed(1)} атм</b> | Потеря: <b>${dq.toFixed(1)} м³/ч</b> | Голоса леса: <b>${confidence}%</b>`, `<b>Действие:</b> ${advice}`, color, bg);
+}
+
+function updateEcon() {
+  const e1 = +getEl('e1').value; getEl('val_e1').innerText = e1;
+  const e2 = +getEl('e2').value; getEl('val_e2').innerText = e2.toFixed(1);
+  const e3 = +getEl('e3').value; getEl('val_e3').innerText = e3;
+  const e4 = +getEl('e4').value; getEl('val_e4').innerText = e4;
+
+  const price = modelQual.predict([e1, e2, e3]);
+  const revenue = price * e4;
+  let grade, color, bg, advice;
+  if (e1 < 850 && e2 < 0.6) {
+    grade = 'ОСОБО ЛЕГКАЯ / ЭТАЛОННАЯ'; color = '#2e7d32'; bg = '#e8f5e9'; advice = 'Максимальная экспортная цена.';
+  } else if (e1 < 885 && e2 < 1.8) {
+    grade = 'СРЕДНЯЯ / СТАНДАРТНАЯ (Urals)'; color = '#1565c0'; bg = '#e3f2fd'; advice = 'Стандартное сырье для НПЗ.';
+  } else {
+    grade = 'ТЯЖЕЛАЯ / ВЫСОКОСЕРНИСТАЯ'; color = '#ef6c00'; bg = '#fff3e0'; advice = 'Требуется обессоливание и смешивание.';
+  }
+  getEl('out_econ').innerHTML = renderCard('КАЧЕСТВО И ЭКОНОМИКА (100 ДЕРЕВЬЕВ)', grade, `Цена 1 тонны: <b>${price.toFixed(2)} тыс. руб.</b> | Суточная выручка: <b>${revenue.toFixed(1)} тыс. руб.</b>`, `<b>Рекомендация:</b> ${advice}`, color, bg);
+}
+
+function renderModelDiagnostics() {
+  getEl('model_diagnostics').innerHTML = `<div class="result-card" style="border-left-color:#2563eb;background:#f8fafc">
+    <div class="card-tag">ТЕЛЕМЕТРИЯ ОБУЧЕНИЯ RANDOM FOREST</div>
+    <div class="card-value" style="color:#2563eb">400 решающих деревьев</div>
+    <div class="card-metrics">Каждый модуль использует собственный ансамбль из <b>100 деревьев</b> (макс. глубина 7, бутстрэп-выборки, критерий Джини / MSE).</div>
+    <table class="stats-table">
+      <tr><th>Модуль</th><th>Алгоритм</th><th>Выборка</th><th>Узлов в лесу</th><th>Время</th></tr>
+      <tr><td>1. Дебит скважины</td><td>RF Regressor</td><td>${modelWell.datasetSize}</td><td>${modelWell.totalNodesCount}</td><td>${modelWell.trainingTimeMs} мс</td></tr>
+      <tr><td>2. Диагностика УЭЦН</td><td>RF Classifier</td><td>${modelPump.datasetSize}</td><td>${modelPump.totalNodesCount}</td><td>${modelPump.trainingTimeMs} мс</td></tr>
+      <tr><td>3. Трубопровод</td><td>RF Classifier</td><td>${modelPipe.datasetSize}</td><td>${modelPipe.totalNodesCount}</td><td>${modelPipe.trainingTimeMs} мс</td></tr>
+      <tr><td>4. Экономика</td><td>RF Regressor</td><td>${modelQual.datasetSize}</td><td>${modelQual.totalNodesCount}</td><td>${modelQual.trainingTimeMs} мс</td></tr>
+    </table>
+  </div>`;
+
+  const wNames = ['Забойное давление', 'Устьевое давление', 'Обводненность', 'Газовый фактор', 'Проницаемость пласта', 'Температура пласта'];
+  const wRows = wNames.map((name, i) => `<tr><td>${name}</td><td><b>${modelWell.featureImportances.at(i).toFixed(1)}%</b></td></tr>`).join('');
+  getEl('feature_importance').innerHTML = `<div class="result-card" style="border-left-color:#1565c0;background:#f8fafc">
+    <div class="card-tag">ВАЖНОСТЬ ПРИЗНАКОВ (FEATURE IMPORTANCE)</div>
+    <div class="card-value" style="color:#1565c0">Модель дебита скважины</div>
+    <div class="card-metrics">Вклад каждого параметра в снижение дисперсии при построении 100 деревьев:</div>
+    <table class="stats-table"><tr><th>Параметр пласта / скважины</th><th>Вклад в прогноз ИИ</th></tr>${wRows}</table>
+  </div>`;
+}
+
+updateWell();
+updatePump();
+updatePipe();
+updateEcon();
+renderModelDiagnostics();
 </script>
 </body>
 </html>
