@@ -620,5 +620,247 @@ updatePipe();
 updateEcon();
 renderModelDiagnostics();
 </script>
+<style>
+  .scada-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; background: #1e293b; color: #f8fafc; padding: 16px; border-radius: 12px; }
+  @media (max-width: 850px) { .scada-bar { grid-template-columns: repeat(2, 1fr); } }
+  .scada-item { background: #0f172a; padding: 12px 14px; border-radius: 8px; border-left: 4px solid #38bdf8; }
+  .scada-lbl { font-size: 11px; text-transform: uppercase; color: #94a3b8; letter-spacing: 0.5px; }
+  .scada-val { font-size: 20px; font-weight: 700; margin-top: 4px; color: #ffffff; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; align-items: center; justify-content: space-between; background: #f8fafc; padding: 12px 16px; border-radius: 10px; border: 1px solid #e2e8f0; }
+  .t-btn { padding: 9px 14px; border: none; border-radius: 7px; font-weight: 600; font-size: 13px; cursor: pointer; transition: 0.15s; }
+  .t-btn-alarm { background: #dc2626; color: #fff; }
+  .t-btn-alarm:hover { background: #b91c1c; }
+  .t-btn-norm { background: #16a34a; color: #fff; }
+  .t-btn-norm:hover { background: #15803d; }
+  .t-btn-rand { background: #475569; color: #fff; }
+  .chart-wrap { margin-top: 16px; background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px; }
+  .chart-title { font-size: 13px; font-weight: 700; color: #4b5563; margin-bottom: 8px; text-transform: uppercase; }
+  canvas { width: 100%; height: 190px; display: block; background: #f9fafb; border-radius: 6px; }
+  .log-panel { margin-top: 24px; background: #0f172a; color: #e2e8f0; border-radius: 12px; padding: 16px 20px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .log-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; padding-bottom: 8px; margin-bottom: 10px; font-size: 13px; font-weight: 700; color: #38bdf8; }
+  .log-list { max-height: 150px; overflow-y: auto; font-size: 12px; line-height: 1.6; }
+  .log-entry { border-bottom: 1px dashed #1e293b; padding: 3px 0; }
+  .log-crit { color: #f87171; font-weight: bold; }
+  .log-warn { color: #fbbf24; }
+  .log-ok { color: #4ade80; }
+</style>
+
+<script>
+(function initScadaExtension() {
+  const container = document.querySelector('.container');
+  const tabsDiv = document.querySelector('.tabs');
+
+  const scadaBar = document.createElement('div');
+  scadaBar.className = 'scada-bar';
+  scadaBar.innerHTML = `
+    <div class="scada-item" id="kpi_box_1"><div class="scada-lbl">Суточный дебит</div><div class="scada-val" id="kpi_well">—</div></div>
+    <div class="scada-item" id="kpi_box_2"><div class="scada-lbl">Риск отказа УЭЦН</div><div class="scada-val" id="kpi_pump">—</div></div>
+    <div class="scada-item" id="kpi_box_3"><div class="scada-lbl">Статус магистрали</div><div class="scada-val" id="kpi_pipe">—</div></div>
+    <div class="scada-item" id="kpi_box_4"><div class="scada-lbl">Выручка промысла</div><div class="scada-val" id="kpi_econ">—</div></div>
+  `;
+  container.insertBefore(scadaBar, tabsDiv);
+
+  const toolbar = document.createElement('div');
+  toolbar.className = 'toolbar';
+  toolbar.innerHTML = `
+    <div style="font-size:13px;font-weight:600;color:#334155;">⚡ Сценарии демонстрации для жюри:</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="t-btn t-btn-norm" onclick="applyPreset('norm')">✅ Штатный режим</button>
+      <button class="t-btn t-btn-alarm" onclick="applyPreset('alarm')">🚨 Авария (Перегрев + Утечка)</button>
+      <button class="t-btn t-btn-rand" onclick="applyPreset('wax')">❄️ Парафиновый засор</button>
+    </div>
+  `;
+  container.insertBefore(toolbar, tabsDiv);
+
+  const chartsConfig = [
+    { outId: 'out_well', canvasId: 'cv_well', title: 'Кривая притока скважины (IPR) — Зависимость дебита от забойного давления' },
+    { outId: 'out_pump', canvasId: 'cv_pump', title: 'Спектрограмма виброскорости и теплового режима УЭЦН (мм/с)' },
+    { outId: 'out_pipe', canvasId: 'cv_pipe', title: 'Гидравлический градиент давления по трассе трубопровода (атм)' },
+    { outId: 'out_econ', canvasId: 'cv_econ', title: 'Экономический баланс: Базовая цена vs Дисконт за серу и примеси' }
+  ];
+
+  chartsConfig.forEach(cfg => {
+    const outEl = document.getElementById(cfg.outId);
+    const wrap = document.createElement('div');
+    wrap.className = 'chart-wrap';
+    wrap.innerHTML = `<div class="chart-title">${cfg.title}</div><canvas id="${cfg.canvasId}" width="520" height="190"></canvas>`;
+    outEl.parentNode.appendChild(wrap);
+  });
+
+  const logPanel = document.createElement('div');
+  logPanel.className = 'log-panel';
+  logPanel.innerHTML = `
+    <div class="log-header">
+      <span>🖥️ ЖУРНАЛ ДИСПЕТЧЕРСКОЙ ТЕЛЕМЕТРИИ И СОБЫТИЙ ИИ (SCADA LOG)</span>
+      <span style="font-size:11px;color:#94a3b8;">Опрос датчиков: 100 Гц | Ансамбль: 400 деревьев</span>
+    </div>
+    <div class="log-list" id="scada_logs"></div>
+  `;
+  container.appendChild(logPanel);
+})();
+function addLog(msg, level = 'ok') {
+  const list = document.getElementById('scada_logs');
+  if (!list) return;
+  const now = new Date().toLocaleTimeString('ru-RU');
+  const cls = level === 'crit' ? 'log-crit' : (level === 'warn' ? 'log-warn' : 'log-ok');
+  const row = document.createElement('div');
+  row.className = `log-entry ${cls}`;
+  row.innerHTML = `[${now}] ${msg}`;
+  list.prepend(row);
+  if (list.children.length > 25) list.removeChild(list.lastChild);
+}
+
+function drawWellChart(curP, curQ, perm, water, gas, temp, pUst) {
+  const cv = document.getElementById('cv_well');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1;
+  for (let i = 1; i < 5; i++) {
+    ctx.beginPath(); ctx.moveTo(40, (H / 5) * i); ctx.lineTo(W - 15, (H / 5) * i); ctx.stroke();
+  }
+  ctx.beginPath(); ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 3;
+  for (let p = 50; p <= 250; p += 10) {
+    const q = modelWell.predict([p, pUst, water, gas, perm, temp]);
+    const x = 40 + ((p - 50) / 200) * (W - 60);
+    const y = H - 22 - Math.min(1, q / 160) * (H - 40);
+    if (p === 50) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  const cx = 40 + ((curP - 50) / 200) * (W - 60);
+  const cy = H - 22 - Math.min(1, curQ / 160) * (H - 40);
+  ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#1e293b'; ctx.font = 'bold 12px sans-serif';
+  ctx.fillText(`Рабочая точка: ${curP} атм / ${curQ.toFixed(1)} т/сут`, Math.min(W - 210, cx + 10), Math.max(20, cy - 8));
+}
+
+function drawPumpChart(temp, vib, prob) {
+  const cv = document.getElementById('cv_pump');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  const midY = H / 2;
+  ctx.strokeStyle = '#e2e8f0'; ctx.beginPath(); ctx.moveTo(10, midY); ctx.lineTo(W - 10, midY); ctx.stroke();
+  ctx.strokeStyle = prob > 65 ? '#dc2626' : (prob > 35 ? '#ea580c' : '#16a34a');
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  const amp = (vib / 9.5) * (H * 0.42);
+  const freq = 0.04 + (temp - 60) * 0.0012;
+  for (let x = 10; x < W - 10; x += 3) {
+    const noise = Math.sin(x * freq * 2.7) * (amp * 0.25);
+    const y = midY + Math.sin(x * freq) * amp + noise;
+    if (x === 10) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  ctx.fillStyle = '#334155'; ctx.font = '12px sans-serif';
+  ctx.fillText(`Амплитуда вибрации: ${vib.toFixed(1)} мм/с | Нагрев статора: ${temp}°C`, 14, 20);
+}
+
+function drawPipeChart(pIn, pOut, cls) {
+  const cv = document.getElementById('cv_pipe');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  const y1 = H - 25 - (pIn / 100) * (H - 50);
+  const y2 = H - 25 - (pOut / 100) * (H - 50);
+  ctx.strokeStyle = cls === 1 ? '#dc2626' : (cls === 2 ? '#ea580c' : '#2563eb');
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(50, y1);
+  if (cls === 1) {
+    ctx.lineTo(W / 2, (y1 + y2) / 2 - 12);
+    ctx.lineTo(W / 2 + 15, y2 + 18);
+  }
+  ctx.lineTo(W - 50, y2);
+  ctx.stroke();
+  ctx.fillStyle = '#0f172a'; ctx.font = 'bold 12px sans-serif';
+  ctx.fillText(`Вход: ${pIn} атм`, 30, y1 - 10);
+  ctx.fillText(`Выход: ${pOut} атм`, W - 110, y2 - 10);
+}
+
+function drawEconChart(price, debit) {
+  const cv = document.getElementById('cv_econ');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  const maxRev = 48 * debit;
+  const curRev = price * debit;
+  const loss = Math.max(0, maxRev - curRev);
+  const bW = 110;
+  const h1 = ((curRev / Math.max(1, maxRev)) * (H - 55));
+  const h2 = ((loss / Math.max(1, maxRev)) * (H - 55));
+  ctx.fillStyle = '#16a34a'; ctx.fillRect(90, H - 25 - h1, bW, h1);
+  ctx.fillStyle = '#f59e0b'; ctx.fillRect(280, H - 25 - h2, bW, h2);
+  ctx.fillStyle = '#1e293b'; ctx.font = 'bold 12px sans-serif';
+  ctx.fillText(`Выручка: ${curRev.toFixed(0)} т.р.`, 80, H - 32 - h1);
+  ctx.fillText(`Потери на серу/соли: ${loss.toFixed(0)} т.р.`, 250, H - 32 - h2);
+}
+
+const origWell = updateWell, origPump = updatePump, origPipe = updatePipe, origEcon = updateEcon;
+
+updateWell = function() {
+  origWell();
+  const w1 = +getEl('w1').value, w2 = +getEl('w2').value, w3 = +getEl('w3').value, w4 = +getEl('w4').value, w5 = +getEl('w5').value, w6 = +getEl('w6').value;
+  const d = modelWell.predict([w1, w2, w3, w4, w5, w6]);
+  getEl('kpi_well').innerText = `${d.toFixed(1)} т/сут`;
+  getEl('kpi_box_1').style.borderLeftColor = d > 80 ? '#22c55e' : (d > 40 ? '#f59e0b' : '#ef4444');
+  drawWellChart(w1, d, w5, w3, w4, w6, w2);
+};
+
+updatePump = function() {
+  origPump();
+  const p1 = +getEl('p1').value, p2 = +getEl('p2').value, p3 = +getEl('p3').value, p4 = +getEl('p4').value;
+  const pr = modelPump.predict([p1, p2, p3, p4]).at(1) * 100;
+  getEl('kpi_pump').innerText = `${pr.toFixed(1)}%`;
+  getEl('kpi_box_2').style.borderLeftColor = pr < 35 ? '#22c55e' : (pr < 70 ? '#f59e0b' : '#ef4444');
+  drawPumpChart(p1, p2, pr);
+  if (pr >= 70) addLog(`КРИТИЧЕСКИЙ РИСК УЭЦН: T=${p1}°C, Вибрация=${p2} мм/с (Вероятность отказа ${pr.toFixed(1)}%)`, 'crit');
+};
+
+updatePipe = function() {
+  origPipe();
+  const t1 = +getEl('t1').value, t2 = +getEl('t2').value, t3 = +getEl('t3').value, t4 = +getEl('t4').value, t5 = +getEl('t5').value;
+  const probs = modelPipe.predict([t1, t2, t3, t4, t5, t1 - t2, t3 - t4]);
+  const cls = probs.indexOf(Math.max(...probs));
+  getEl('kpi_pipe').innerText = cls === 1 ? 'УТЕЧКА!' : (cls === 2 ? 'ЗАСОР' : 'НОРМА');
+  getEl('kpi_box_3').style.borderLeftColor = cls === 0 ? '#22c55e' : (cls === 2 ? '#f59e0b' : '#ef4444');
+  drawPipeChart(t1, t2, cls);
+  if (cls === 1) addLog(`ТРЕВОГА ТРУБОПРОВОДА: Обнаружена разгерметизация! Потеря ${(t3 - t4).toFixed(1)} м³/ч`, 'crit');
+  else if (cls === 2) addLog(`ПРЕДУПРЕЖДЕНИЕ: Рост перепада давления (${(t1 - t2).toFixed(1)} атм) при T=${t5}°C — парафинизация`, 'warn');
+};
+
+updateEcon = function() {
+  origEcon();
+  const e1 = +getEl('e1').value, e2 = +getEl('e2').value, e3 = +getEl('e3').value, e4 = +getEl('e4').value;
+  const rev = modelQual.predict([e1, e2, e3]) * e4;
+  getEl('kpi_econ').innerText = `${rev.toFixed(0)} тыс. ₽`;
+  drawEconChart(modelQual.predict([e1, e2, e3]), e4);
+};
+
+window.applyPreset = function(mode) {
+  if (mode === 'norm') {
+    getEl('w1').value = 185; getEl('w3').value = 25;
+    getEl('p1').value = 82; getEl('p2').value = 2.0; getEl('p3').value = 46; getEl('p4').value = 58;
+    getEl('t1').value = 48; getEl('t2').value = 42; getEl('t3').value = 200; getEl('t4').value = 199; getEl('t5').value = 36;
+    addLog('Активирован штатный технологический режим промысла.', 'ok');
+  } else if (mode === 'alarm') {
+    getEl('p1').value = 136; getEl('p2').value = 8.4; getEl('p3').value = 78; getEl('p4').value = 20;
+    getEl('t1').value = 46; getEl('t2').value = 22; getEl('t3').value = 240; getEl('t4').value = 195;
+    addLog('СИМУЛЯЦИЯ АВАРИИ: Критический перегрев УЭЦН и разгерметизация трубопровода!', 'crit');
+  } else if (mode === 'wax') {
+    getEl('t1').value = 74; getEl('t2').value = 38; getEl('t3').value = 180; getEl('t4').value = 179; getEl('t5').value = 11;
+    addLog('СИМУЛЯЦИЯ ОСЛОЖНЕНИЯ: Снижение температуры нефти до 11°C и отложение парафинов.', 'warn');
+  }
+  updateWell(); updatePump(); updatePipe(); updateEcon();
+};
+
+updateWell(); updatePump(); updatePipe(); updateEcon();
+addLog('Система «Цифровой двойник нефтепромысла» инициализирована. Обучено 400 деревьев Random Forest.', 'ok');
+</script>
 </body>
 </html>
+
