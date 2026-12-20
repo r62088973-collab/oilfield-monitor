@@ -1323,8 +1323,50 @@ addLog('Система «Цифровой двойник нефтепромыс�
   }
 })();
 </script>
+<script>
+(function fixDarkCharts() {
+  const patchCanvasText = (fnName) => {
+    const orig = window[fnName];
+    if (typeof orig !== 'function') return;
+    window[fnName] = function(...args) {
+      const isDark = document.body.classList.contains('dark-scada');
+      const canvases = document.querySelectorAll('canvas');
+      canvases.forEach(cv => {
+        const ctx = cv.getContext('2d');
+        if (!ctx._patchedDark) {
+          const origFillText = ctx.fillText.bind(ctx);
+          ctx.fillText = function(text, x, y, maxW) {
+            if (document.body.classList.contains('dark-scada')) {
+              this.fillStyle = '#f8fafc';
+            }
+            return maxW !== undefined ? origFillText(text, x, y, maxW) : origFillText(text, x, y);
+          };
+          ctx._patchedDark = true;
+        }
+      });
+      return orig.apply(this, args);
+    };
+  };
+
+  ['drawWellChart', 'drawPumpChart', 'drawPipeChart', 'drawEconChart'].forEach(patchCanvasText);
+
+  const origDark = window.toggleDark || window.toggleScadaTheme;
+  if (typeof origDark === 'function') {
+    const wrappedDark = function() {
+      origDark();
+      if (typeof updateWell === 'function') updateWell();
+      if (typeof updatePump === 'function') updatePump();
+      if (typeof updatePipe === 'function') updatePipe();
+      if (typeof updateEcon === 'function') updateEcon();
+    };
+    window.toggleDark = wrappedDark;
+    window.toggleScadaTheme = wrappedDark;
+  }
+})();
+</script>
 </body>
 </html>
+
 
 
 
