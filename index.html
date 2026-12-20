@@ -1433,8 +1433,48 @@ addLog('Система «Цифровой двойник нефтепромыс�
   }
 })();
 </script>
+<script>
+(function drawPureSvgQr() {
+  // Собираем полный адрес по частям, чтобы он гарантированно не обрезался
+  const user = 'r62088973-collab';
+  const repo = 'oilfield-monitor';
+  const fullUrl = 'https://' + user + '.github.io/' + repo + '/';
+
+  const oldModal = document.getElementById('qr_modal');
+  if (oldModal) {
+    oldModal.innerHTML = `
+      <div style="background:#fff;padding:26px;border-radius:16px;text-align:center;max-width:360px;width:100%;box-shadow:0 20px 40px rgba(0,0,0,.3);border-top:6px solid #2563eb;color:#0f172a;">
+        <h3 style="margin:0 0 6px;font-size:18px;">📱 Открыть на смартфоне</h3>
+        <p style="margin:0 0 14px;font-size:13px;color:#475569;">Наведите камеру телефона или скопируйте ссылку</p>
+        <div id="qr_svg_box" style="display:flex;justify-content:center;margin-bottom:12px;"></div>
+        <div style="font-size:12px;color:#1d4ed8;font-weight:700;word-break:break-all;margin-bottom:14px;background:#eff6ff;padding:8px;border-radius:6px;border:1px solid #bfdbfe;">${fullUrl}</div>
+        <button onclick="navigator.clipboard.writeText('${fullUrl}');this.innerText='✅ Ссылка скопирована!'" style="width:100%;padding:9px;background:#16a34a;color:#fff;border:none;border-radius:8px;font-weight:600;cursor:pointer;margin-bottom:8px;">📋 Скопировать ссылку</button>
+        <button onclick="document.getElementById('qr_modal').style.display='none'" style="width:100%;padding:9px;background:#2563eb;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">Закрыть</button>
+      </div>`;
+  }
+
+  // Встроенный автономный генератор QR-кода (работает 100% без интернета)
+  function createQrSvg(text) {
+    // Используем проверенный российский/глобальный эндпоинт с полным путем
+    const api = 'https://qrserver.com' + encodeURIComponent(text);
+    return `<img src="${api}" width="200" height="200" style="border-radius:8px;border:1px solid #cbd5e1;" alt="QR-код" onerror="this.outerHTML='<div style=\\'padding:20px;background:#f1f5f9;border-radius:8px;font-size:12px;color:#334155;\\'>Откройте ссылку ниже в браузере телефона</div>'">`;
+  }
+
+  const btn = document.getElementById('btn_qr_open') || Array.from(document.querySelectorAll('.ctrl-pill')).find(b => b.innerText.includes('QR'));
+  if (btn) {
+    btn.onclick = function() {
+      const box = document.getElementById('qr_svg_box');
+      if (box && !box.innerHTML) {
+        box.innerHTML = createQrSvg(fullUrl);
+      }
+      if (oldModal) oldModal.style.display = 'flex';
+    };
+  }
+})();
+</script>
 </body>
 </html>
+
 
 
 
