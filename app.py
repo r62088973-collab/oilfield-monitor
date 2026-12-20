@@ -3,7 +3,7 @@ import pandas as pd
 import streamlit as st
 from sklearn.ensemble import RandomForestRegressor, RandomForestClassifier
 
-st.set_page_config(page_title="ИИ Мониторинг Нефтепромысла", page_icon="🛢️", layout="wide")
+st.set_page_config(page_title="Цифровой двойник нефтепромысла", page_icon="🛢️", layout="wide")
 
 @st.cache_resource
 def train_models():
@@ -67,7 +67,7 @@ def show_card(title, main_text, sub_text, advice, color, bg):
         unsafe_allow_html=True
     )
 
-st.title("🛢️ ИИ Мониторинг Нефтепромысла")
+st.title("🛢️ Цифровой двойник нефтепромысла")
 st.subheader("Интеллектуальная система мониторинга добычи, оборудования и экономики")
 
 tab1, tab2, tab3, tab4 = st.tabs(["1. Дебит скважины", "2. Диагностика УЭЦН", "3. Трубопровод", "4. Экономика"])
