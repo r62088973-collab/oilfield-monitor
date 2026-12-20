@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+ html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
@@ -125,4 +125,35 @@ else{cl='#c62828';bg='#ffebee';ad='Низкий дебит / высокая об
 </script>
 </body>
 </html>
-
+<script>
+const $=i=>document.getElementById(i);let seed=42;
+function rnd(){seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296;}
+function uni(a,b){return a+(b-a)*rnd();}
+function norm(){return(rnd()+rnd()+rnd()-1.5)*1.5;}
+class RF{
+constructor(nt=30,md=6,ic=false,nc=2){this.nt=nt;this.md=md;this.ic=ic;this.nc=nc;this.tr=[];}
+leaf(Y){if(!this.ic)return Y.reduce((a,b)=>a+b,0)/Y.length;let c=new Array(this.nc).fill(0);for(let y of Y)c[y]++;return c.map(v=>v/Y.length);}
+imp(Y){if(!this.ic){let m=Y.reduce((a,b)=>a+b,0)/Y.length,s=0;for(let y of Y)s+=(y-m)*(y-m);return s/Y.length;}let c=new Array(this.nc).fill(0);for(let y of Y)c[y]++;let g=1;for(let v of c){let p=v/Y.length;g-=p*p;}return g;}
+build(X,Y,d){if(d>=this.md||Y.length<6||this.imp(Y)<1e-4)return{v:this.leaf(Y)};let nf=X.at(0).length,m=Math.max(1,Math.floor(Math.sqrt(nf))),fs=[];while(fs.length<m){let f=Math.floor(rnd()*nf);if(!fs.includes(f))fs.push(f);}let bg=0,bf=-1,bt=0,bL=[],bR=[],ci=this.imp(Y);for(let f of fs){for(let k=0;k<6;k++){let t=X.at(Math.floor(rnd()*X.length)).at(f),L=[],R=[];for(let i=0;i<X.length;i++)(X.at(i).at(f)<=t?L:R).push(i);if(L.length<3||R.length<3)continue;let g=ci-(L.length*this.imp(L.map(i=>Y.at(i)))+R.length*this.imp(R.map(i=>Y.at(i))))/Y.length;if(g>bg){bg=g;bf=f;bt=t;bL=L;bR=R;}}}if(bf===-1)return{v:this.leaf(Y)};return{f:bf,t:bt,l:this.build(bL.map(i=>X.at(i)),bL.map(i=>Y.at(i)),d+1),r:this.build(bR.map(i=>X.at(i)),bR.map(i=>Y.at(i)),d+1)};}
+fit(X,Y){for(let t=0;t<this.nt;t++){let bX=[],bY=[];for(let i=0;i<X.length;i++){let j=Math.floor(rnd()*X.length);bX.push(X.at(j));bY.push(Y.at(j));}this.tr.push(this.build(bX,bY,0));}}
+pt(n,x){while(n.v===undefined)n=x.at(n.f)<=n.t?n.l:n.r;return n.v;}
+pred(x){if(!this.ic){let s=0;for(let t of this.tr)s+=this.pt(t,x);return s/this.nt;}let p=new Array(this.nc).fill(0);for(let t of this.tr){let v=this.pt(t,x);for(let c=0;c<this.nc;c++)p[c]+=v.at(c);}return p.map(v=>v/this.nt);}
+}
+let X1=[],Y1=[];for(let i=0;i<700;i++){let a=uni(50,250),b=uni(10,60),c=uni(5,95),d=uni(30,300),e=uni(10,500),f=uni(40,110);X1.push([a,b,c,d,e,f]);Y1.push(Math.max(2,.15*e+.3*(a-b)-.8*c+.05*d+.12*(f-60)+norm()*6));}
+const rfW=new RF(30,6,false);rfW.fit(X1,Y1);
+let X2=[],Y2=[];for(let i=0;i<800;i++){let a=uni(60,145),b=uni(.5,9.5),c=uni(30,85),d=uni(15,90),rk=(a>115?2:0)+(b>5.5?2:0)+(c>70?1:0)+(d<25?1:0);X2.push([a,b,c,d]);Y2.push((rk>=2)^(rnd()<.08)?1:0);}
+const rfP=new RF(30,6,true,2);rfP.fit(X2,Y2);
+let X3=[],Y3=[];for(let i=0;i<800;i++){let pi=uni(35,65),po=pi-uni(2,10),qi=uni(120,300),qo=qi-uni(0,2.5),to=uni(22,55),sc=rnd()<.6?0:(rnd()<.5?1:2);if(sc===1){po-=uni(10,20);qo-=uni(15,45);}if(sc===2){pi+=uni(15,28);to=uni(6,17);}X3.push([pi,po,qi,qo,to,pi-po,qi-qo]);Y3.push(sc);}
+const rfT=new RF(30,6,true,3);rfT.fit(X3,Y3);
+let X4=[],Y4=[];for(let i=0;i<700;i++){let a=uni(800,930),b=uni(.1,3.5),c=uni(10,500);X4.push([a,b,c]);Y4.push(Math.max(18,48-.06*(a-800)-2.5*b-.005*c+norm()*.4));}
+const rfQ=new RF(30,6,false);rfQ.fit(X4,Y4);
+const box=(t,m,s,a,c,b)=>`<div class="card" style="border-left-color:${c};background:${b}"><div class="ct">${t}</div><div class="cm" style="color:${c}">${m}</div><div class="cs">${s}</div>${a?`<div class="ca">${a}</div>`:''}</div>`;
+function tab(n){document.querySelectorAll('.btn').forEach((b,i)=>b.classList.toggle('active',i===n));document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',i===n));}
+function c1(){let a=+$('w1').value,b=+$('w2').value,c=+$('w3').value,d=+$('w4').value,e=+$('w5').value,f=+$('w6').value;$('vw1').innerText=a;$('vw2').innerText=b;$('vw3').innerText=c;$('vw4').innerText=d;$('vw5').innerText=e;$('vw6').innerText=f;let r=rfW.pred([a,b,c,d,e,f]),cl,bg,ad;if(r>80){cl='#2e7d32';bg='#e8f5e9';ad='Высокая продуктивность пласта. Штатный режим отбора.';}else if(r>40){cl='#ef6c00';bg='#fff3e0';ad='Средний дебит. Рекомендуется оптимизация депрессии.';}else{cl='#c62828';bg='#ffebee';ad='Низкий дебит / высокая обводненность. Требуется ГТМ.';}$('o1').innerHTML=box('ПРОГНОЗ ДЕБИТА НЕФТИ',r.toFixed(2)+' т/сут','Ансамбль Random Forest (30 деревьев)',`<b>Рекомендация:</b> ${ad}`,cl,bg);}
+function c2(){let a=+$('p1').value,b=+$('p2').value,c=+$('p3').value,d=+$('p4').value;$('vp1').innerText=a;$('vp2').innerText=b.toFixed(1);$('vp3').innerText=c;$('vp4').innerText=d;let pr=rfP.pred([a,b,c,d]).at(1)*100,s,cl,bg,ad;if(pr<35){s='ШТАТНАЯ РАБОТА (НОРМА)';cl='#2e7d32';bg='#e8f5e9';ad='Параметры в норме. Вмешательство не требуется.';}else if(pr<70){s='ПРЕДУПРЕЖДЕНИЕ (ИЗНОС)';cl='#ef6c00';bg='#fff3e0';ad='Снизьте частоту вращения насоса и усильте контроль.';}else{s='КРИТИЧЕСКИЙ РИСК ОТКАЗА!';cl='#c62828';bg='#ffebee';ad='Высокий риск перегрева/заклинивания! Требуется остановка.';}$('o2').innerHTML=box('ДИАГНОСТИКА УЭЦН',s,`Вероятность отказа (48 ч): <b>${pr.toFixed(1)}%</b>`,`<b>Рекомендация:</b> ${ad}`,cl,bg);}
+function c3(){let a=+$('u1').value,b=+$('u2').value,c=+$('u3').value,d=+$('u4').value,e=+$('u5').value;$('vt1').innerText=a;$('vt2').innerText=b;$('vt3').innerText=c;$('vt4').innerText=d;$('vt5').innerText=e;let dp=a-b,dq=c-d,pr=rfT.pred([a,b,c,d,e,dp,dq]),cls=pr.indexOf(Math.max(...pr)),cf=(pr.at(cls)*100).toFixed(1),s,cl,bg,ad;if(cls===1){s='ТРЕВОГА: УТЕЧКА!';cl='#c62828';bg='#ffebee';ad=`Потеря объема ${dq.toFixed(1)} м³/ч! Срочно перекрыть задвижки.`;}else if(cls===2){s='ПРЕДУПРЕЖДЕНИЕ: ПАРАФИНОВЫЙ ЗАСОР';cl='#ef6c00';bg='#fff3e0';ad=`Перепад ${dp.toFixed(1)} атм при низкой температуре. Запустить скребок.`;}else{s='ШТАТНАЯ ПЕРЕКАЧКА (НОРМА)';cl='#2e7d32';bg='#e8f5e9';ad='Герметичность подтверждена. Баланс в норме.';}$('o3').innerHTML=box('КОНТРОЛЬ ТРУБОПРОВОДА',s,`Перепад: <b>${dp.toFixed(1)} атм</b> | Потеря: <b>${dq.toFixed(1)} м³/ч</b> | Уверенность леса: <b>${cf}%</b>`,`<b>Действие:</b> ${ad}`,cl,bg);}
+function c4(){let a=+$('e1').value,b=+$('e2').value,c=+$('e3').value,d=+$('e4').value;$('ve1').innerText=a;$('ve2').innerText=b.toFixed(1);$('ve3').innerText=c;$('ve4').innerText=d;let p=rfQ.pred([a,b,c]),rv=p*d,g,cl,bg,ad;if(a<850&&b<.6){g='ОСОБО ЛЕГКАЯ / ЭТАЛОННАЯ';cl='#2e7d32';bg='#e8f5e9';ad='Максимальная экспортная цена.';}else if(a<885&&b<1.8){g='СРЕДНЯЯ / СТАНДАРТНАЯ (Urals)';cl='#1565c0';bg='#e3f2fd';ad='Стандартное сырье для НПЗ.';}else{g='ТЯЖЕЛАЯ / ВЫСОКОСЕРНИСТАЯ';cl='#ef6c00';bg='#fff3e0';ad='Требуется обессоливание и смешивание.';}$('o4').innerHTML=box('КАЧЕСТВО И ЭКОНОМИКА',g,`Цена 1 т: <b>${p.toFixed(2)} тыс. руб.</b> | Выручка: <b>${rv.toFixed(1)} тыс. руб./сут</b>`,`<b>Рекомендация:</b> ${ad}`,cl,bg);}
+c1();c2();c3();c4();
+</script>
+</body>
+</html>
