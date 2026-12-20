@@ -1924,6 +1924,69 @@ addLog('Система «Цифровой двойник нефтепромыс�
   syncMimicExact();
 })();
 </script>
+
+<script>
+(function syncEconWithAlarms() {
+  function updateAccountingNode() {
+    const val = id => +(document.getElementById(id)?.value || 0);
+    if (typeof modelQual === 'undefined' || typeof modelPump === 'undefined' || typeof modelPipe === 'undefined') return;
+
+    const baseRev = modelQual.predict([val('e1'), val('e2'), val('e3')]) * val('e4');
+    const pumpProb = modelPump.predict([val('p1'), val('p2'), val('p3'), val('p4')]).at(1) * 100;
+
+    const t1 = val('t1'), t2 = val('t2'), t3 = val('t3'), t4 = val('t4'), t5 = val('t5');
+    const probs = modelPipe.predict([t1, t2, t3, t4, t5, t1 - t2, t3 - t4]);
+    const pipeCls = probs.indexOf(Math.max(...probs));
+
+    const se = document.getElementById('svg_econ_val') || document.getElementById('se');
+    const ne = document.getElementById('node_econ');
+    const ke = document.getElementById('kpi_econ') || document.getElementById('ke');
+    const kb4 = document.getElementById('kpi_box_4') || document.getElementById('kb4');
+    const fl3 = document.getElementById('flow_3');
+
+    if (!se) return;
+    if (ne) ne.classList.remove('blink-alarm');
+
+    if (pumpProb >= 70) {
+      se.textContent = '0 ₽ (ОСТАНОВ)';
+      se.setAttribute('fill', '#f87171');
+      if (ne) { ne.setAttribute('stroke', '#ef4444'); ne.classList.add('blink-alarm'); }
+      if (ke) ke.innerText = '0 тыс. ₽';
+      if (kb4) kb4.style.borderLeftColor = '#ef4444';
+      if (fl3) fl3.setAttribute('stroke', '#ef4444');
+    } else if (pipeCls === 1) {
+      const lossRatio = Math.max(0.1, Math.min(1, t4 / Math.max(1, t3)));
+      const realRev = baseRev * lossRatio;
+      se.textContent = `${realRev.toFixed(0)} ₽ (ПОТЕРИ)`;
+      se.setAttribute('fill', '#fbbf24');
+      if (ne) ne.setAttribute('stroke', '#f59e0b');
+      if (ke) ke.innerText = `${realRev.toFixed(0)} тыс. ₽`;
+      if (kb4) kb4.style.borderLeftColor = '#f59e0b';
+      if (fl3) fl3.setAttribute('stroke', '#f59e0b');
+    } else {
+      se.textContent = `${baseRev.toFixed(0)} тыс.₽`;
+      se.setAttribute('fill', '#38bdf8');
+      if (ne) ne.setAttribute('stroke', '#38bdf8');
+      if (ke) ke.innerText = `${baseRev.toFixed(0)} тыс. ₽`;
+      if (kb4) kb4.style.borderLeftColor = '#38bdf8';
+      if (fl3) fl3.setAttribute('stroke', '#22c55e');
+    }
+  }
+
+  ['updateWell', 'updatePump', 'updatePipe', 'updateEcon'].forEach(fn => {
+    const orig = window[fn];
+    if (typeof orig === 'function') {
+      window[fn] = function(...args) {
+        const res = orig.apply(this, args);
+        updateAccountingNode();
+        return res;
+      };
+    }
+  });
+
+  updateAccountingNode();
+})();
+</script>
 </body>
 </html>
 
