@@ -1,0 +1,205 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Цифровой двойник нефтепромысла</title>
+    <script type="module" crossorigin src="https://jsdelivr.net"></script>
+    <link rel="stylesheet" href="https://jsdelivr.net" />
+  </head>
+  <body>
+    <gradio-lite>
+      <gradio-requirements>
+numpy
+pandas
+scikit-learn
+      </gradio-requirements>
+      <gradio-file name="app.py" entrypoint>
+import numpy as np
+import pandas as pd
+import gradio as gr
+from sklearn.ensemble import RandomForestRegressor, RandomForestClassifier
+
+np.random.seed(42)
+n_samples = 1000
+df = pd.DataFrame({
+    'p_zab': np.random.uniform(50, 250, n_samples),
+    'p_ust': np.random.uniform(10, 60, n_samples),
+    'water_cut': np.random.uniform(5, 95, n_samples),
+    'gas_factor': np.random.uniform(30, 300, n_samples),
+    'perm': np.random.uniform(10, 500, n_samples),
+    'temp': np.random.uniform(40, 110, n_samples),
+})
+y_well = (
+    0.15 * df['perm'] +
+    0.3 * (df['p_zab'] - df['p_ust']) -
+    0.8 * df['water_cut'] +
+    0.05 * df['gas_factor'] +
+    np.random.normal(0, 8, n_samples)
+).clip(lower=2.0)
+model_well = RandomForestRegressor(n_estimators=100, random_state=42).fit(df, y_well)
+
+np.random.seed(101)
+n_pump = 1200
+df_pump = pd.DataFrame({
+    't_mot': np.random.uniform(60, 145, n_pump),
+    'vib': np.random.uniform(0.5, 9.5, n_pump),
+    'curr': np.random.uniform(30, 85, n_pump),
+    'p_in': np.random.uniform(15, 90, n_pump),
+})
+risk = (
+    (df_pump['t_mot'] > 115).astype(int) * 2 +
+    (df_pump['vib'] > 5.5).astype(int) * 2 +
+    (df_pump['curr'] > 70).astype(int) +
+    (df_pump['p_in'] < 25).astype(int)
+)
+y_pump = ((risk >= 2) ^ (np.random.choice((0, 1), size=n_pump, p=(0.92, 0.08)) == 1)).astype(int)
+model_pump = RandomForestClassifier(n_estimators=100, random_state=42).fit(df_pump, y_pump)
+
+np.random.seed(202)
+n_pipe = 1200
+p_in = np.random.uniform(35, 65, n_pipe)
+p_out = p_in - np.random.uniform(2, 10, n_pipe)
+q_in = np.random.uniform(120, 300, n_pipe)
+q_out = q_in - np.random.uniform(0, 2.5, n_pipe)
+temp_oil = np.random.uniform(22, 55, n_pipe)
+scen = np.random.choice((0, 1, 2), size=n_pipe, p=(0.60, 0.20, 0.20))
+
+p_out = np.where(scen == 1, p_out - np.random.uniform(10, 20, n_pipe), p_out)
+q_out = np.where(scen == 1, q_out - np.random.uniform(15, 45, n_pipe), q_out)
+p_in = np.where(scen == 2, p_in + np.random.uniform(15, 28, n_pipe), p_in)
+temp_oil = np.where(scen == 2, np.random.uniform(6, 17, n_pipe), temp_oil)
+
+X_pipe = pd.DataFrame(
+    np.column_stack((p_in, p_out, q_in, q_out, temp_oil, p_in - p_out, q_in - q_out)),
+    columns=('p_in', 'p_out', 'q_in', 'q_out', 't', 'dp', 'dq')
+)
+model_pipe = RandomForestClassifier(n_estimators=100, random_state=42).fit(X_pipe, scen)
+
+np.random.seed(303)
+n_qual = 1000
+df_qual = pd.DataFrame({
+    'dens': np.random.uniform(800, 930, n_qual),
+    'sulf': np.random.uniform(0.1, 3.5, n_qual),
+    'salt': np.random.uniform(10, 500, n_qual),
+})
+y_qual = (
+    48.0 - 0.06 * (df_qual['dens'] - 800) -
+    2.5 * df_qual['sulf'] -
+    0.005 * df_qual['salt'] +
+    np.random.normal(0, 0.5, n_qual)
+).clip(lower=18.0)
+model_qual = RandomForestRegressor(n_estimators=100, random_state=42).fit(df_qual, y_qual)
+
+def make_card(title, main_text, sub_text, advice, color, bg):
+    return (
+        f"<div style='padding:20px; border-left:6px solid {color}; background:{bg}; border-radius:8px;'>"
+        f"<div style='color:#555; font-size:13px; font-weight:bold;'>{title}</div>"
+        f"<div style='color:{color}; font-size:24px; font-weight:bold; margin:6px 0;'>{main_text}</div>"
+        f"<div style='color:#111; font-size:15px;'>{sub_text}</div>"
+        f"<div style='color:#333; font-size:14px; margin-top:8px;'>{advice}</div></div>"
+    )
+
+def calc_well(p_zab, p_ust, water_cut, gas_factor, perm, temp):
+    df_in = pd.DataFrame.from_records(((p_zab, p_ust, water_cut, gas_factor, perm, temp),), columns=df.columns)
+    res = float(model_well.predict(df_in).item())
+    c = "#2e7d32" if res > 80 else ("#ef6c00" if res > 40 else "#c62828")
+    return make_card("ПРОГНОЗ ДЕБИТА НЕФТИ", f"{res:.2f} т/сут", "Расчет модели Random Forest", "", c, "#f8f9fa")
+
+def calc_pump(t_mot, vib, curr, p_in):
+    df_in = pd.DataFrame.from_records(((t_mot, vib, curr, p_in),), columns=df_pump.columns)
+    prob = float(model_pump.predict_proba(df_in).flatten().item(1)) * 100
+    if prob < 35:
+        st, c, bg, adv = "ШТАТНАЯ РАБОТА (НОРМА)", "#2e7d32", "#e8f5e9", "Параметры в норме. Вмешательство не требуется."
+    elif prob < 70:
+        st, c, bg, adv = "ПРЕДУПРЕЖДЕНИЕ (ИЗНОС)", "#ef6c00", "#fff3e0", "Снизьте частоту вращения насоса и усильте контроль."
+    else:
+        st, c, bg, adv = "КРИТИЧЕСКИЙ РИСК ОТКАЗА!", "#c62828", "#ffebee", "Высокий риск перегрева/заклинивания! Требуется остановка."
+    return make_card("ДИАГНОСТИКА УЭЦН", st, f"Вероятность отказа (48 ч): <b>{prob:.1f}%</b>", f"<b>Рекомендация:</b> {adv}", c, bg)
+
+def calc_pipe(p1, p2, q1, q2, t):
+    dp, dq = p1 - p2, q1 - q2
+    df_in = pd.DataFrame.from_records(((p1, p2, q1, q2, t, dp, dq),), columns=X_pipe.columns)
+    cls = int(model_pipe.predict(df_in).item())
+    conf = float(model_pipe.predict_proba(df_in).flatten().item(cls)) * 100
+    if cls == 0:
+        st, c, bg, adv = "ШТАТНАЯ ПЕРЕКАЧКА (НОРМА)", "#2e7d32", "#e8f5e9", "Герметичность подтверждена. Баланс в норме."
+    elif cls == 1:
+        st, c, bg, adv = "ТРЕВОГА: УТЕЧКА!", "#c62828", "#ffebee", f"Потеря объема {dq:.1f} м³/ч! Срочно перекрыть задвижки."
+    else:
+        st, c, bg, adv = "ПРЕДУПРЕЖДЕНИЕ: ПАРАФИНОВЫЙ ЗАСОР", "#ef6c00", "#fff3e0", f"Перепад {dp:.1f} атм при низкой температуре. Запустить скребок."
+    sub = f"Перепад: <b>{dp:.1f} атм</b> | Потеря: <b>{dq:.1f} м³/ч</b> | Уверенность ИИ: <b>{conf:.1f}%</b>"
+    return make_card("КОНТРОЛЬ ТРУБОПРОВОДА", st, sub, f"<b>Действие:</b> {adv}", c, bg)
+
+def calc_econ(dens, sulf, salt, debit):
+    df_in = pd.DataFrame.from_records(((dens, sulf, salt),), columns=df_qual.columns)
+    price = float(model_qual.predict(df_in).item())
+    rev = price * debit
+    if dens < 850 and sulf < 0.6:
+        gr_name, c, bg, adv = "ОСОБО ЛЕГКАЯ / ЭТАЛОННАЯ", "#2e7d32", "#e8f5e9", "Максимальная экспортная цена."
+    elif dens < 885 and sulf < 1.8:
+        gr_name, c, bg, adv = "СРЕДНЯЯ / СТАНДАРТНАЯ (Urals)", "#1565c0", "#e3f2fd", "Стандартное сырье для НПЗ."
+    else:
+        gr_name, c, bg, adv = "ТЯЖЕЛАЯ / ВЫСОКОСЕРНИСТАЯ", "#ef6c00", "#fff3e0", "Требуется обессоливание и смешивание."
+    sub = f"Цена 1 тонны: <b>{price:.2f} тыс. руб.</b> | Суточная выручка: <b>{rev:,.1f} тыс. руб.</b>"
+    return make_card("КАЧЕСТВО И ЭКОНОМИКА", gr_name, sub, f"<b>Рекомендация:</b> {adv}", c, bg)
+
+with gr.Blocks(title="Цифровой двойник нефтепромысла", theme=gr.themes.Soft()) as app:
+    gr.Markdown("# 🛢️ Цифровой двойник нефтепромысла\n### Интеллектуальная система мониторинга добычи, оборудования и экономики")
+    
+    with gr.Tab("1. Дебит скважины"):
+        with gr.Row():
+            with gr.Column():
+                w1 = gr.Slider(50, 250, value=180, step=5, label="Забойное давление (атм)")
+                w2 = gr.Slider(10, 60, value=25, step=1, label="Устьевое давление (атм)")
+                w3 = gr.Slider(5, 95, value=30, step=1, label="Обводненность (%)")
+                w4 = gr.Slider(30, 300, value=120, step=10, label="Газовый фактор (м³/т)")
+                w5 = gr.Slider(10, 500, value=250, step=10, label="Проницаемость пласта (мД)")
+                w6 = gr.Slider(40, 110, value=75, step=5, label="Температура пласта (°C)")
+            with gr.Column():
+                out_w = gr.HTML(calc_well(180, 25, 30, 120, 250, 75))
+        for s in (w1, w2, w3, w4, w5, w6):
+            s.change(calc_well, (w1, w2, w3, w4, w5, w6), out_w)
+
+    with gr.Tab("2. Диагностика УЭЦН"):
+        with gr.Row():
+            with gr.Column():
+                p1 = gr.Slider(60, 145, value=85, step=1, label="Температура двигателя (°C)")
+                p2 = gr.Slider(0.5, 9.5, value=2.1, step=0.2, label="Вибрация насоса (мм/с)")
+                p3 = gr.Slider(30, 85, value=48, step=1, label="Ток двигателя (А)")
+                p4 = gr.Slider(15, 90, value=55, step=1, label="Давление на приеме (атм)")
+            with gr.Column():
+                out_p = gr.HTML(calc_pump(85, 2.1, 48, 55))
+        for s in (p1, p2, p3, p4):
+            s.change(calc_pump, (p1, p2, p3, p4), out_p)
+
+    with gr.Tab("3. Трубопровод"):
+        with gr.Row():
+            with gr.Column():
+                t1 = gr.Slider(20, 95, value=48, step=1, label="Давление на входе (атм)")
+                t2 = gr.Slider(5, 65, value=42, step=1, label="Давление на выходе (атм)")
+                t3 = gr.Slider(100, 300, value=200, step=5, label="Расход на входе (м³/ч)")
+                t4 = gr.Slider(50, 300, value=199, step=5, label="Расход на выходе (м³/ч)")
+                t5 = gr.Slider(5, 55, value=35, step=1, label="Температура нефти (°C)")
+            with gr.Column():
+                out_t = gr.HTML(calc_pipe(48, 42, 200, 199, 35))
+        for s in (t1, t2, t3, t4, t5):
+            s.change(calc_pipe, (t1, t2, t3, t4, t5), out_t)
+
+    with gr.Tab("4. Экономика"):
+        with gr.Row():
+            with gr.Column():
+                e1 = gr.Slider(800, 930, value=845, step=2, label="Плотность нефти (кг/м³)")
+                e2 = gr.Slider(0.1, 3.5, value=0.8, step=0.1, label="Содержание серы (%)")
+                e3 = gr.Slider(10, 500, value=80, step=10, label="Соли и примеси (мг/л)")
+                e4 = gr.Slider(5, 200, value=65, step=5, label="Суточный дебит (т/сут)")
+            with gr.Column():
+                out_e = gr.HTML(calc_econ(845, 0.8, 80, 65))
+        for s in (e1, e2, e3, e4):
+            s.change(calc_econ, (e1, e2, e3, e4), out_e)
+
+app.launch()
+      </gradio-file>
+    </gradio-lite>
+  </body>
+</html>
