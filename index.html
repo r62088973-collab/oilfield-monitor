@@ -1841,8 +1841,92 @@ addLog('Система «Цифровой двойник нефтепромыс�
   }
 })();
 </script>
+<script>
+(function fixMimicPipeSync() {
+  function syncMimicExact() {
+    const val = id => +(document.getElementById(id)?.value || 0);
+
+    // 1. Скважина
+    if (typeof modelWell !== 'undefined') {
+      const d = modelWell.predict([val('w1'), val('w2'), val('w3'), val('w4'), val('w5'), val('w6')]);
+      const sw = document.getElementById('svg_well_val') || document.getElementById('sw');
+      const nw = document.getElementById('node_well') || document.getElementById('nw');
+      if (sw) sw.textContent = d.toFixed(1) + ' т/сут';
+      if (nw) nw.setAttribute('stroke', d > 80 ? '#22c55e' : (d > 40 ? '#f59e0b' : '#ef4444'));
+    }
+
+    // 2. УЭЦН
+    if (typeof modelPump !== 'undefined') {
+      const pr = modelPump.predict([val('p1'), val('p2'), val('p3'), val('p4')]).at(1) * 100;
+      const sp = document.getElementById('svg_pump_val') || document.getElementById('sp');
+      const np = document.getElementById('node_pump') || document.getElementById('np');
+      if (sp && np) {
+        np.classList.remove('blink-alarm');
+        if (pr < 35) {
+          sp.textContent = 'НОРМА (' + pr.toFixed(0) + '%)'; sp.setAttribute('fill', '#4ade80'); np.setAttribute('stroke', '#22c55e');
+        } else if (pr < 70) {
+          sp.textContent = 'ИЗНОС (' + pr.toFixed(0) + '%)'; sp.setAttribute('fill', '#fbbf24'); np.setAttribute('stroke', '#f59e0b');
+        } else {
+          sp.textContent = 'АВАРИЯ (' + pr.toFixed(0) + '%)'; sp.setAttribute('fill', '#f87171'); np.setAttribute('stroke', '#ef4444');
+          np.classList.add('blink-alarm');
+        }
+      }
+    }
+
+    // 3. Трубопровод (исправлено на t1..t5)
+    if (typeof modelPipe !== 'undefined') {
+      const t1 = val('t1'), t2 = val('t2'), t3 = val('t3'), t4 = val('t4'), t5 = val('t5');
+      const probs = modelPipe.predict([t1, t2, t3, t4, t5, t1 - t2, t3 - t4]);
+      const cls = probs.indexOf(Math.max(...probs));
+
+      const st = document.getElementById('svg_pipe_val') || document.getElementById('st');
+      const nt = document.getElementById('node_pipe') || document.getElementById('nt');
+      const fl2 = document.getElementById('flow_2') || document.getElementById('fl2');
+      const leak = document.getElementById('svg_leak_badge') || document.getElementById('leak_ico');
+
+      if (st && nt) {
+        nt.classList.remove('blink-alarm');
+        if (leak) leak.style.display = 'none';
+        if (cls === 0) {
+          st.textContent = 'ГЕРМЕТИЧЕН'; st.setAttribute('fill', '#4ade80'); nt.setAttribute('stroke', '#22c55e');
+          if (fl2) fl2.setAttribute('stroke', '#38bdf8');
+        } else if (cls === 2) {
+          st.textContent = 'ПАРАФИН!'; st.setAttribute('fill', '#fbbf24'); nt.setAttribute('stroke', '#f59e0b');
+          if (fl2) fl2.setAttribute('stroke', '#f59e0b');
+        } else {
+          st.textContent = 'УТЕЧКА!'; st.setAttribute('fill', '#f87171'); nt.setAttribute('stroke', '#ef4444');
+          nt.classList.add('blink-alarm');
+          if (leak) leak.style.display = 'block';
+          if (fl2) fl2.setAttribute('stroke', '#ef4444');
+        }
+      }
+    }
+
+    // 4. Экономика
+    if (typeof modelQual !== 'undefined') {
+      const rev = modelQual.predict([val('e1'), val('e2'), val('e3')]) * val('e4');
+      const se = document.getElementById('svg_econ_val') || document.getElementById('se');
+      if (se) se.textContent = rev.toFixed(0) + ' тыс.₽';
+    }
+  }
+
+  ['updateWell', 'updatePump', 'updatePipe', 'updateEcon'].forEach(fn => {
+    const orig = window[fn];
+    if (typeof orig === 'function') {
+      window[fn] = function(...args) {
+        const res = orig.apply(this, args);
+        syncMimicExact();
+        return res;
+      };
+    }
+  });
+
+  syncMimicExact();
+})();
+</script>
 </body>
 </html>
+
 
 
 
