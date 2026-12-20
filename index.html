@@ -1275,8 +1275,57 @@ addLog('Система «Цифровой двойник нефтепромыс�
   if (typeof updateEcon === 'function') updateEcon();
 })();
 </script>
+<script>
+(function fixTopControls() {
+  const darkBtn = document.getElementById('btn_theme_mode') || document.getElementById('btn_dark');
+  if (darkBtn) {
+    darkBtn.onclick = function() {
+      const isDark = document.body.classList.toggle('dark-scada');
+      darkBtn.innerText = isDark ? '☀️ Дневной режим' : '🌙 Ночной пульт SCADA';
+      if (typeof addLog === 'function') {
+        addLog(`Включен ${isDark ? 'ночной диспетчерский пульт' : 'дневной режим'}.`, 'ok');
+      }
+    };
+  }
+
+  const liveBtn = document.getElementById('btn_live_stream') || document.getElementById('btn_live');
+  let streamInterval = null;
+  if (liveBtn) {
+    liveBtn.onclick = function() {
+      if (streamInterval) {
+        clearInterval(streamInterval);
+        streamInterval = null;
+        liveBtn.classList.remove('live-on');
+        liveBtn.innerText = '▶ Живая телеметрия: ВЫКЛ';
+        if (typeof addLog === 'function') addLog('Опрос датчиков телемеханики остановлен.', 'warn');
+      } else {
+        liveBtn.classList.add('live-on');
+        liveBtn.innerText = '⏸ Живая телеметрия: ВКЛ';
+        if (typeof addLog === 'function') addLog('Запущена живая телеметрия куста скважин.', 'ok');
+        streamInterval = setInterval(() => {
+          const nudge = (id, step, dec = 0) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            const nv = Math.min(+el.max, Math.max(+el.min, +el.value + (Math.random() * 2 - 1) * step));
+            el.value = dec > 0 ? nv.toFixed(dec) : Math.round(nv);
+          };
+          nudge('w1', 3);
+          nudge('p1', 1);
+          nudge('p2', 0.2, 1);
+          nudge('t1', 1);
+          if (typeof updateWell === 'function') updateWell();
+          if (typeof updatePump === 'function') updatePump();
+          if (typeof updatePipe === 'function') updatePipe();
+          if (typeof updateEcon === 'function') updateEcon();
+        }, 1200);
+      }
+    };
+  }
+})();
+</script>
 </body>
 </html>
+
 
 
 
