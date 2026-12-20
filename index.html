@@ -861,6 +861,157 @@ window.applyPreset = function(mode) {
 updateWell(); updatePump(); updatePipe(); updateEcon();
 addLog('Система «Цифровой двойник нефтепромысла» инициализирована. Обучено 400 деревьев Random Forest.', 'ok');
 </script>
+<style>
+  body { background: linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%); }
+  .container { border-top: 6px solid #1d4ed8; box-shadow: 0 12px 35px rgba(15, 23, 42, 0.14); }
+  .live-badge { display: inline-flex; align-items: center; gap: 8px; background: #dcfce7; color: #166534; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; float: right; border: 1px solid #86efac; }
+  .live-dot { width: 9px; height: 9px; background: #16a34a; border-radius: 50%; animation: pulseDot 1.6s infinite; }
+  @keyframes pulseDot { 0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.7); } 70% { box-shadow: 0 0 0 8px rgba(22, 163, 74, 0); } 100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); } }
+  .mod-presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; padding: 10px 12px; background: #f1f5f9; border-radius: 9px; border: 1px solid #cbd5e1; align-items: center; }
+  .mod-presets-title { font-size: 12px; font-weight: 700; color: #475569; text-transform: uppercase; margin-right: 4px; }
+  .mp-btn { padding: 6px 11px; border: 1px solid #cbd5e1; background: #ffffff; border-radius: 6px; font-size: 12px; font-weight: 600; color: #1e293b; cursor: pointer; transition: 0.15s; }
+  .mp-btn:hover { background: #2563eb; color: #ffffff; border-color: #2563eb; }
+  .slider-box { transition: all 0.2s ease; }
+  .slider-danger { border-color: #fca5a5 !important; background: #fef2f2 !important; }
+  .slider-warn { border-color: #fcd34d !important; background: #fffbeb !important; }
+  .report-modal { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); z-index: 9999; align-items: center; justify-content: center; padding: 16px; }
+  .report-box { background: #ffffff; max-width: 560px; width: 100%; border-radius: 14px; padding: 24px; box-shadow: 0 20px 40px rgba(0,0,0,0.25); border-top: 6px solid #2563eb; }
+  .report-body { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; font-family: monospace; font-size: 13px; line-height: 1.6; white-space: pre-wrap; margin: 14px 0; color: #0f172a; }
+</style>
+
+<div class="report-modal" id="rep_modal" onclick="if(event.target===this)this.style.display='none'">
+  <div class="report-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h3 style="margin:0;color:#0f172a;">📋 Сводный рапорт цифрового двойника</h3>
+      <button onclick="document.getElementById('rep_modal').style.display='none'" style="border:none;background:none;font-size:20px;cursor:pointer;">✖</button>
+    </div>
+    <div class="report-body" id="rep_text"></div>
+    <button class="t-btn t-btn-norm" style="width:100%;" onclick="document.getElementById('rep_modal').style.display='none'">Закрыть рапорт</button>
+  </div>
+</div>
+
+<script>
+(function enhanceDesignAndScenarios() {
+  const h1 = document.querySelector('h1');
+  if (h1) {
+    const badge = document.createElement('span');
+    badge.className = 'live-badge';
+    badge.innerHTML = '<span class="live-dot"></span> ТЕЛЕМЕТРИЯ ОНЛАЙН';
+    h1.prepend(badge);
+  }
+
+  const topToolbar = document.querySelector('.toolbar');
+  if (topToolbar && topToolbar.firstElementChild) {
+    topToolbar.firstElementChild.innerHTML = '⚡ Возможные сценарии (общие):';
+  }
+
+  const moduleScenarios = [
+    {
+      panelId: 'panel0',
+      items: [
+        { label: '🟢 Высокий приток', fn: () => setVals({ w1: 235, w2: 20, w3: 12, w4: 180, w5: 420, w6: 95 }, 'Скважина: сценарий высокопродуктивного пласта') },
+        { label: '🟡 Средний режим', fn: () => setVals({ w1: 170, w2: 28, w3: 35, w4: 110, w5: 220, w6: 70 }, 'Скважина: сценарий стандартной эксплуатации') },
+        { label: '🔴 Обводнение 88%', fn: () => setVals({ w1: 110, w2: 45, w3: 88, w4: 60, w5: 90, w6: 50 }, 'Скважина: сценарий прорыва пластовой воды') }
+      ]
+    },
+    {
+      panelId: 'panel1',
+      items: [
+        { label: '🟢 Штатная работа', fn: () => setVals({ p1: 82, p2: 1.9, p3: 46, p4: 58 }, 'УЭЦН: нормальный тепловой и виброрежим') },
+        { label: '🟡 Износ подшипников', fn: () => setVals({ p1: 112, p2: 5.8, p3: 66, p4: 38 }, 'УЭЦН: повышенная вибрация и износ узлов') },
+        { label: '🔴 Критический перегрев', fn: () => setVals({ p1: 138, p2: 8.6, p3: 81, p4: 19 }, 'УЭЦН: аварийный перегрев обмотки двигателя') }
+      ]
+    },
+    {
+      panelId: 'panel2',
+      items: [
+        { label: '🟢 Герметичность', fn: () => setVals({ u1: 48, u2: 42, u3: 200, u4: 199, u5: 36 }, 'Трубопровод: герметичная перекачка') },
+        { label: '🔴 Порыв / Утечка', fn: () => setVals({ u1: 45, u2: 21, u3: 245, u4: 192, u5: 32 }, 'Трубопровод: разгерметизация линейной части') },
+        { label: '❄️ Парафиновый засор', fn: () => setVals({ u1: 76, u2: 36, u3: 175, u4: 174, u5: 10 }, 'Трубопровод: кристаллизация парафинов') }
+      ]
+    },
+    {
+      panelId: 'panel3',
+      items: [
+        { label: '🟢 Эталонная легкая', fn: () => setVals({ e1: 822, e2: 0.3, e3: 25, e4: 110 }, 'Экономика: легкая малосернистая нефть') },
+        { label: '🔵 Стандарт (Urals)', fn: () => setVals({ e1: 865, e2: 1.2, e3: 110, e4: 75 }, 'Экономика: экспортная смесь Urals') },
+        { label: '🟠 Тяжелая сернистая', fn: () => setVals({ e1: 912, e2: 2.9, e3: 340, e4: 45 }, 'Экономика: высоковязкая сернистая нефть') }
+      ]
+    }
+  ];
+
+  function setVals(map, logText) {
+    Object.keys(map).forEach(k => { if (getEl(k)) getEl(k).value = map[k]; });
+    updateWell(); updatePump(); updatePipe(); updateEcon();
+    addLog(`Выбран локальный сценарий — ${logText}`, 'ok');
+  }
+
+  moduleScenarios.forEach(mod => {
+    const panel = getEl(mod.panelId);
+    if (!panel || !panel.firstElementChild) return;
+    const bar = document.createElement('div');
+    bar.className = 'mod-presets';
+    bar.innerHTML = '<span class="mod-presets-title">Возможные сценарии:</span>';
+    mod.items.forEach(item => {
+      const b = document.createElement('button');
+      b.className = 'mp-btn';
+      b.innerText = item.label;
+      b.onclick = item.fn;
+      bar.appendChild(b);
+    });
+    panel.firstElementChild.prepend(bar);
+  });
+
+  const logHeader = document.querySelector('.log-header');
+  if (logHeader) {
+    const repBtn = document.createElement('button');
+    repBtn.className = 'mp-btn';
+    repBtn.style.background = '#2563eb';
+    repBtn.style.color = '#fff';
+    repBtn.style.borderColor = '#2563eb';
+    repBtn.innerText = '📄 Сводный рапорт';
+    repBtn.onclick = generateReport;
+    logHeader.appendChild(repBtn);
+  }
+
+  function highlightSliders() {
+    const mark = (id, warn, crit) => {
+      const el = getEl(id);
+      if (!el) return;
+      const box = el.closest('.slider-box');
+      const v = +el.value;
+      box.classList.remove('slider-warn', 'slider-danger');
+      if (crit(v)) box.classList.add('slider-danger');
+      else if (warn(v)) box.classList.add('slider-warn');
+    };
+    mark('w3', v => v > 65, v => v > 80);
+    mark('p1', v => v > 105, v => v > 120);
+    mark('p2', v => v > 4.5, v => v > 6.5);
+    mark('u5', v => v < 20, v => v < 14);
+    mark('e2', v => v > 1.5, v => v > 2.4);
+  }
+
+  const prevWell = updateWell, prevPump = updatePump, prevPipe = updatePipe, prevEcon = updateEcon;
+  updateWell = function() { prevWell(); highlightSliders(); };
+  updatePump = function() { prevPump(); highlightSliders(); };
+  updatePipe = function() { prevPipe(); highlightSliders(); };
+  updateEcon = function() { prevEcon(); highlightSliders(); };
+  highlightSliders();
+
+  window.generateReport = function() {
+    const now = new Date().toLocaleString('ru-RU');
+    const txt = `ОПЕРАТИВНЫЙ РАПОРТ ЦИФРОВОГО ДВОЙНИКА\nДата и время: ${now}\n----------------------------------------\n` +
+      `1. ДОБЫЧА: Дебит = ${getEl('kpi_well').innerText} (Pзаб=${getEl('w1').value} атм, Обводн.=${getEl('w3').value}%)\n` +
+      `2. ОБОРУДОВАНИЕ УЭЦН: Риск отказа (48ч) = ${getEl('kpi_pump').innerText} (T=${getEl('p1').value}°C, Вибр.=${getEl('p2').value} мм/с)\n` +
+      `3. ТРУБОПРОВОД: Статус = ${getEl('kpi_pipe').innerText} (Перепад=${getEl('u1').value - getEl('u2').value} атм)\n` +
+      `4. ЭКОНОМИКА: Суточная выручка = ${getEl('kpi_econ').innerText} (Плотность=${getEl('e1').value} кг/м³, Сера=${getEl('e2').value}%)\n` +
+      `----------------------------------------\nМодель ИИ: Ансамбль Random Forest (400 решающих деревьев)`;
+    getEl('rep_text').innerText = txt;
+    getEl('rep_modal').style.display = 'flex';
+  };
+})();
+</script>
 </body>
 </html>
+
 
